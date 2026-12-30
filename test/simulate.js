@@ -1,0 +1,48 @@
+// Plays whole games headlessly and checks the rules hold. Run with: npm test
+import assert from 'node:assert/strict';
+import { CARDS, FAMILIES, powerText, POOLS } from '../js/data.js';
+import { newGame, createGame, score, card, quote } from '../js/engine.js';
+import { bot } from '../js/bot.js';
+
+for (const c of CARDS) { assert(powerText(c.power), c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
+assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
+
+const chaos = { // picks legal moves at random, to reach odd corners
+  async turn(S, i) {
+    const p = S.players[i], m = [0, 1, 2].map(zone => ({ do: 'work', zone }));
+    for (const id of p.hand) for (const zone of card(id).zones) if (quote(S, p, id, zone)?.ok) m.push({ do: 'settle', id, zone });
+    return m[Math.floor(Math.random() * m.length)];
+  },
+  async ask(S, i, r) { return r.optional && Math.random() < .3 ? null : r.options[Math.floor(Math.random() * r.options.length)].key; },
+};
+function check(S) {
+  const ids = [...S.deck, ...S.discard, ...S.open, ...S.players.flatMap(p => [...p.hand, ...p.shore.flat().map(c => c.id)])];
+  assert.equal(new Set(ids).size, ids.length, 'a card is in two places');
+  const tucked = S.players.reduce((n, p) => n + p.shore.flat().reduce((m, c) => m + c.shoal, 0), 0);
+  assert.equal(ids.length + tucked, CARDS.length, 'cards went missing');
+  for (const p of S.players) {
+    assert(Object.values(p.food).every(n => n >= 0));
+    for (const z of [0, 1, 2]) { assert(p.shore[z].length <= POOLS); for (const c of p.shore[z]) { assert(c.young <= card(c).room); assert(card(c).zones.includes(z)); } }
+  }
+}
+const totals = [], parts = {}, seatWins = [0, 0]; let vsChaos = 0;
+for (let g = 0; g < 900; g++) {
+  const n = 2 + g % 2, mixed = g >= 600;
+  const S = newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, bot: true })), { seed: g });
+  let turns = 0;
+  await createGame(S, S.players.map((_, i) => mixed && i ? chaos : bot), { turnDone: () => { turns++; check(S); } })();
+  assert.equal(turns, 24 * n);
+  const sc = S.players.map(score);
+  if (mixed) vsChaos += sc.slice(1).every(s => s.total < sc[0].total);
+  else { sc.forEach(s => { totals.push(s.total); for (const k in s) parts[k] = (parts[k] || 0) + s[k]; }); if (n === 2) { if (sc[0].total > sc[1].total) seatWins[0]++; if (sc[1].total > sc[0].total) seatWins[1]++; } }
+}
+// A game saved mid-way and resumed must finish exactly like one played straight through.
+let snap; const mk = () => newGame([{ name: 'A' }, { name: 'B' }], { seed: 7 });
+const A = mk(); let k = 0; await createGame(A, [bot, bot], { save: S => { if (++k === 20) snap = JSON.stringify(S); } })();
+const B = JSON.parse(snap); await createGame(B, [bot, bot])();
+assert.deepEqual(B.players, A.players);
+
+totals.sort((a, b) => a - b);
+console.log('900 games passed. Scores min/median/max:', totals[0], totals[totals.length >> 1], totals.at(-1));
+console.log('average by part:', Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, +(v / totals.length).toFixed(1)])));
+console.log('2-player seat wins:', seatWins, ' beats random play:', vsChaos + '/300');
