@@ -83,6 +83,11 @@ export const CARDS = rows.map((x, id) => ({
 export const FAMILIES = { crustacean: 'Crustacean', mollusc: 'Mollusc', fish: 'Fish', spiny: 'Spiny-skinned', soft: 'Soft-bodied' };
 export const WHEN = { arrive: 'On arrival', work: 'When worked', tide: 'When the tide arrives' };
 
+// What a power gives, as a one-word label.
+export const EFFECTS = { food: 'Food', young: 'Young', cards: 'Cards', tuck: 'Tuck', move: 'Move' };
+const EFFECT_OF = { food: 'food', drift: 'food', share: 'food', young: 'young', kin: 'young', draw: 'cards', shoal: 'tuck', shoalDeck: 'tuck', hunt: 'tuck', wander: 'move' };
+export const effectOf = p => p.op === 'trade' ? p.gain : EFFECT_OF[p.op];
+
 export function powerText({ op, n, k, where, max, gain, fam }) {
   const food = FOODS[k];
   switch (op) {

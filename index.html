@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Slack Water</title>
+<title>Tideline</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a59db0'/%3E%3Cpath d='M0 15q8-6 16 0t16 0v10a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z' fill='%23147f8c'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
@@ -13,7 +13,7 @@
 <main id="home">
   <div class="home-sea" aria-hidden="true"><div class="water"></div></div>
   <div class="home-in">
-    <h1>Slack Water</h1>
+    <h1>Tideline</h1>
     <div class="intro"><p class="lede">Fill a shoreline with creatures that feed, shelter and multiply together. Work with the tide, because it never stays where you want it.</p>
     <div class="home-actions">
       <button class="btn main" id="learn">Learn by playing</button>
@@ -35,7 +35,7 @@
 </main>
 <div id="game" hidden>
   <header>
-    <strong class="brand">Slack Water</strong>
+    <strong class="brand">Tideline</strong>
     <div id="tide"></div>
     <nav><button class="btn small" data-rules>Rules card</button><button class="btn small" id="quit">Leave game</button></nav>
   </header>
@@ -56,6 +56,7 @@
   <section id="tray" aria-label="Cards"><div id="cardinfo" aria-live="polite"></div><div class="duo"><div id="hand"></div><div id="market"></div></div></section>
   <div id="coach" role="region" aria-label="Tutorial" hidden></div>
 </div>
+<div id="peek" role="tooltip" hidden></div>
 <div id="fx" aria-hidden="true"></div>
 <dialog id="rules" aria-labelledby="rules-h"></dialog>
 <dialog id="modal"></dialog>

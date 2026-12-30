@@ -1,10 +1,10 @@
 // Plays whole games headlessly and checks the rules hold. Run with: npm test
 import assert from 'node:assert/strict';
-import { CARDS, FAMILIES, powerText, POOLS } from '../js/data.js';
+import { CARDS, FAMILIES, EFFECTS, effectOf, powerText, POOLS } from '../js/data.js';
 import { newGame, createGame, score, card, quote, goalPoints, places } from '../js/engine.js';
 import { bot } from '../js/bot.js';
 
-for (const c of CARDS) { assert(powerText(c.power), c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
+for (const c of CARDS) { assert(powerText(c.power), c.name); assert(EFFECTS[effectOf(c.power)], c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
 assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
 
 const chaos = { // picks legal moves at random, to reach odd corners

@@ -1,4 +1,4 @@
-# Slack Water
+# Tideline
 
 A browser game about building a shoreline of creatures around a moving tide. One to three people, with computer players at three levels.
 

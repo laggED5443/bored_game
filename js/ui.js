@@ -1,4 +1,4 @@
-import { CARDS, ZONES, FOODS, FAMILIES, WHEN, GOALS, NOTES, CROWDING, POOLS, MOONS, ROUNDS, powerText, goalPrize } from './data.js';
+import { CARDS, ZONES, FOODS, FAMILIES, WHEN, EFFECTS, effectOf, GOALS, NOTES, CROWDING, POOLS, MOONS, ROUNDS, powerText, goalPrize } from './data.js';
 import { newGame, createGame, quote, legal, score, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
 import { botFor } from './bot.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkRequest, checkMoon } from './online.js';
@@ -37,14 +37,16 @@ const allowed = a => step < 0 || !stepNow() || (stepNow().want ? stepNow().want(
 const myTurn = () => wait?.kind === 'turn';
 const choice = key => wait?.kind === 'ask' && wait.req.options.some(o => o.key === key);
 
+const timing = p => `<b class="timing on-${p.when}">${WHEN[p.when]}</b>`;
+const effect = p => `<b class="effect"><span class="sr">Effect: </span>${EFFECTS[effectOf(p)]}</b>`;
 function cardHTML(id, { tag = 'div', attrs = '', cls = '' } = {}) {
   const c = CARDS[id];
   return `<${tag} class="card ${cls}" ${attrs}>
-    <span class="pic">${art(c)}<b class="pts" title="Points">${c.pts}</b></span>
+    <span class="pic">${art(c)}<b class="pts" title="Points">${c.pts}</b>${effect(c.power)}</span>
     <span class="name">${c.name}</span>
     <span class="meta"><span class="cost" title="Cost: ${costWords(c)}"><span class="sr">Costs ${costWords(c)}.</span>${costIcons(c)}</span><span>${plural(c.room, 'young').replace('youngs', 'young')} max</span></span>
     <span class="lives">${c.zones.map(z => `<i class="z${z}">${ZONES[z].name}</i>`).join(' ')}</span>
-    <span class="pow"><b>${WHEN[c.power.when]}:</b> ${powerText(c.power)}</span>
+    <span class="pow">${timing(c.power)} ${powerText(c.power)}</span>
     <span class="fam">${FAMILIES[c.fam]}</span></${tag}>`;
 }
 // Small version for the tray. Its details show in the line above the cards.
@@ -60,15 +62,37 @@ function infoHTML(id) {
     return me.note === null ? 'Pick a card to read it.' : `<b>Your secret note:</b> ${NOTES[me.note].text} (now ${NOTES[me.note].score(me)}). <span>Pick a card to read it.</span>`;
   }
   const c = CARDS[id];
-  return `<b>${c.name}</b> <span>${FAMILIES[c.fam]}. Lives in the ${c.zones.map(z => ZONES[z].name).join(' or ')}. Costs ${costWords(c)}. Room for ${c.room} young.</span> <span><b>${WHEN[c.power.when]}:</b> ${powerText(c.power)}</span>`;
+  return `<b>${c.name}</b> <span>${FAMILIES[c.fam]}. Lives in the ${c.zones.map(z => ZONES[z].name).join(' or ')}. Costs ${costWords(c)}. Room for ${c.room} young.</span> <span>${timing(c.power)} ${effect(c.power)} ${powerText(c.power)}</span>`;
 }
 function creatureHTML(c) {
   const d = CARDS[c.id], key = 'c-' + c.id, on = look === viewer && choice(key), tag = on ? 'button' : 'div';
-  return `<${tag} data-at="c${c.id}" class="creature ${on ? 'can' : ''} ${flash === c.id ? 'flash' : ''}" ${on ? `data-key="${key}"` : ''} title="${d.name}: ${WHEN[d.power.when]}: ${powerText(d.power)}">
-    <span class="pic">${art(d)}<b class="pts">${d.pts}</b></span>
-    <span class="body"><span class="name">${d.name}</span>
-    <span class="pow"><b>${WHEN[d.power.when]}:</b> ${powerText(d.power)}</span>
+  return `<${tag} data-at="c${c.id}" class="creature ${on ? 'can' : ''} ${flash === c.id ? 'flash' : ''}" ${on ? `data-key="${key}"` : `tabindex="0" role="group" aria-label="${d.name}"`} data-fid="c${c.id}">
+    <span class="pic">${art(d)}<b class="pts">${d.pts}</b>${effect(d.power)}</span>
+    <span class="body"><span class="name">${d.name}</span><span class="sr">${FAMILIES[d.fam]}.</span>
+    <span class="pow">${timing(d.power)} ${powerText(d.power)}</span>
     <span class="brood" aria-label="${c.young} of ${d.room} young${c.shoal ? `, ${c.shoal} tucked` : ''}">${'<i class="full"></i>'.repeat(c.young)}${'<i></i>'.repeat(d.room - c.young)}${c.shoal ? `<em>${c.shoal} tucked</em>` : ''}</span></span></${tag}>`;
+}
+// Details of a settled creature, shown beside it on hover, tap or keyboard focus.
+let peeked = null; // data-at of the creature being read
+function peek(el) {
+  const box = $('#peek'), id = el && +el.dataset.at.match(/\d+$/)[0];
+  const c = el && S?.players.flatMap(p => p.shore.flat()).find(x => x.id === id);
+  peeked = c ? el.dataset.at : null; box.hidden = !c;
+  if (!c) return;
+  const d = CARDS[id];
+  box.innerHTML = `<h3>${d.name}</h3><p class="ptype">${FAMILIES[d.fam]}</p>
+    <p>${timing(d.power)} ${effect(d.power)}</p><p>${powerText(d.power)}</p>
+    <dl><dt>Points</dt><dd>${d.pts}</dd><dt>Young</dt><dd>${c.young} of ${d.room}${c.young >= d.room ? ', full brood' : ''}</dd>
+    <dt>Tucked cards</dt><dd>${c.shoal}</dd><dt>Can live in</dt><dd>${d.zones.map(z => ZONES[z].name).join(', ')}</dd><dt>Cost</dt><dd>${costWords(d)}</dd></dl>`;
+  placePeek();
+}
+const peekSpot = () => peeked && document.querySelector(`[data-at="${peeked}"]`);
+function placePeek() {
+  const el = peekSpot(); if (!el) return;
+  const box = $('#peek'), r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
+  const top = r.top - h - 8 >= 4 ? r.top - h - 8 : r.bottom + 8;
+  box.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
+  box.style.top = Math.max(4, Math.min(top, innerHeight - h - 4)) + 'px';
 }
 const setActive = i => { active = i; if (i === viewer) pin = null; };
 function render() {
@@ -134,6 +158,7 @@ function render() {
   $('#log').innerHTML = `<h3>What happened</h3><ul>${S.log.slice(-9).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
   renderPrompt(); renderCoach();
   after(S, at, { look, viewer, flash, pulse }); pulse = null;
+  if (peeked) peek(peekSpot());
   if (focus) document.querySelector(`[data-fid="${focus}"]`)?.focus({ preventScroll: true });
 }
 const ORD = ['1st', '2nd', '3rd'];
@@ -152,7 +177,7 @@ function miniHTML(q, i) {
   const s = score(q), total = i === viewer || S.over ? s.total : s.total - s.note, turn = !S.over && i === active;
   const cells = ZONES.map((z, zi) => `<span class="mrow" data-at="m${i}-z${zi}">${Array.from({ length: POOLS }, (_, n) => {
     const c = q.shore[zi][n]; if (!c) return '<span class="mcell"></span>';
-    return `<span class="mcell full" data-at="m${i}-${c.id}" title="${CARDS[c.id].name}: ${c.young} young${c.shoal ? `, ${c.shoal} tucked` : ''}">${art(CARDS[c.id])}${c.young + c.shoal ? `<b>${c.young + c.shoal}</b>` : ''}</span>`;
+    return `<span class="mcell full" data-at="m${i}-${c.id}">${art(CARDS[c.id])}${c.young + c.shoal ? `<b>${c.young + c.shoal}</b>` : ''}</span>`;
   }).join('')}</span>`).join('');
   return `<button class="mini seat${i} ${turn ? 'turn' : ''}" data-look="${i}" data-fid="l${i}" aria-pressed="${i === look}" aria-label="Zoom in on ${esc(owner(q.name))} shore. ${total} points, ${plural(q.shore.flat().length, 'creature')}.${turn ? ' Playing now.' : ''}">
     <span class="mhead" data-at="p${i}"><b>${esc(q.name)}${(net || guest) && i === viewer ? ' (you)' : ''}</b><span class="n">${total}</span><small>${turn ? 'Playing now' : `${plural(q.hand.length, 'card')}, ${totalFood(q)} food`}</small>${badges(i)}</span>
@@ -428,6 +453,15 @@ const readCard = e => { const c = e.target.closest?.('[data-info]'); if (S && $(
 $('#tray').addEventListener('pointerover', e => { if (e.pointerType === 'mouse') readCard(e); });
 $('#tray').addEventListener('pointerleave', () => { if (S) $('#cardinfo').innerHTML = infoHTML(picked ?? inspect); });
 $('#tray').addEventListener('focusin', readCard);
+// Settled creatures, on the big board and the small shores.
+const settled = e => e.target.closest?.('.creature, .mcell.full') ?? null;
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') peek(settled(e) ?? document.querySelector('.creature:focus-visible')); }); // scrolling to a focused creature also moves the page under the mouse
+document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') peek(null); });
+document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') peek(e.target.closest?.('.creature:not([data-key])') ?? null); });
+document.addEventListener('focusin', e => { if (e.target.matches('.creature:focus-visible')) peek(e.target); });
+document.addEventListener('focusout', e => { if (e.target.matches('.creature')) peek(null); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') peek(null); });
+document.addEventListener('scroll', placePeek, { capture: true, passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').offsetHeight + 'px')).observe($('#tray'));
 $('#rules').innerHTML = rulesHTML;
 renderHome();

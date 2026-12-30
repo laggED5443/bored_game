@@ -1,4 +1,4 @@
-import { ZONES, CROWDING, FOODS, NOTES, goalPrize, WHEN } from './data.js';
+import { ZONES, CROWDING, FOODS, NOTES, goalPrize, WHEN, EFFECTS } from './data.js';
 import { foodIcon } from './art.js';
 const row = (h, cells) => `<tr><th scope="row">${h}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
 export const rulesHTML = `
@@ -18,7 +18,8 @@ export const rulesHTML = `
       <p>After every round the tide moves: Splash line, Kelp bed, Drop-off, Kelp bed, and around again.</p>
       <p>In the tide’s zone, settling costs 1 less food and working gives 1 extra. When it arrives, each “When the tide arrives” power there runs for its owner.</p></section>
     <section><h3>Power timing</h3>
-      <ul><li><b>${WHEN.arrive}</b>: once, when you settle it.</li><li><b>${WHEN.work}</b>: each time you work its zone.</li><li><b>${WHEN.tide}</b>: each time the tide reaches its zone.</li></ul>
+      <ul><li><b class="timing on-arrive">${WHEN.arrive}</b>: once, when you settle it.</li><li><b class="timing on-work">${WHEN.work}</b>: each time you work its zone.</li><li><b class="timing on-tide">${WHEN.tide}</b>: each time the tide reaches its zone.</li></ul>
+      <p>The label on a creature’s picture says what its power deals in: ${Object.values(EFFECTS).join(', ')}. Point at or tap a settled creature for its full details.</p>
       <p>Tucked cards go under a creature and are worth a point each.</p></section>
     <section><h3>Moon goals</h3>
       <table><thead><tr><th scope="col">Moon</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th></tr></thead><tbody>

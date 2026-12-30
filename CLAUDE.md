@@ -1,6 +1,6 @@
 # bored_game
 
-A browser board game page, hosted on GitHub Pages at https://lagged5443.github.io/bored_game/. It holds one game today, **Slack Water**. More board games may be added to this page later, so keep new work easy to share or separate by game.
+A browser board game page, hosted on GitHub Pages at https://lagged5443.github.io/bored_game/. It holds one game today, **Tideline**. More board games may be added to this page later, so keep new work easy to share or separate by game.
 
 ## Commands
 
@@ -17,7 +17,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - Plain ES modules. Third-party code goes in `vendor/` with its licence.
 - Games must be original: own name, theme, cards, art and rules text. Taking inspiration from a genre or mechanic is fine; copying a published game's content is not.
 
-## Slack Water: where things are
+## Tideline: where things are
 
 | File | Role |
 |---|---|
@@ -33,7 +33,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 
 ## Things to keep true
 
-- **Card text comes from the power spec** through `powerText()`. Never write card text by hand. A new power op needs a case in `powerText()`, in `power()` in the engine, and in `WORTH` in the bot.
+- **Card text comes from the power spec** through `powerText()`. Never write card text by hand. A new power op needs a case in `powerText()`, an entry in `EFFECT_OF`, in `power()` in the engine, and in `WORTH` in the bot.
 - **Card ids are array positions** in `data.js`. Add cards at the end: reordering breaks saved games and the tutorial's fixed hands.
 - **Game state is plain JSON**, including the random number state. Saving, resuming, online sync and the hard bot all copy it. Use the engine's `rand(S)` for rules, not `Math.random()`.
 - **The host's browser runs online games.** Guests only receive states. Any new secret must be removed in `hideFrom()`, and any new state field a guest needs must be added to `checkState()`, or it is dropped.
@@ -46,9 +46,9 @@ There is no build step and there are no npm dependencies. Browser play is not co
 
 None of this exists yet; it is the intended direction.
 
-- Give each game its own folder, such as `games/<name>/`, with its own data, engine, UI and tests. Move Slack Water into the same layout when the second game arrives, not before.
+- Give each game its own folder, such as `games/<name>/`, with its own data, engine, UI and tests. Move Tideline into the same layout when the second game arrives, not before.
 - Turn the root `index.html` into a page for choosing a game.
-- Keep old invite links working: they look like `/?join=CODE` and currently open Slack Water.
-- Give each game its own `localStorage` keys and online room prefix. Slack Water uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`.
+- Keep old invite links working: they look like `/?join=CODE` and currently open Tideline.
+- Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games.
 - Share code only once two games need it. Likely candidates are `online.js` (its transport half is generic, its state checks are not), dialogs and the seat setup form.
 - Each game needs a tutorial, a rules card and a headless simulation test, and `npm test` should run them all.
