@@ -5,6 +5,13 @@ export const card = c => CARDS[typeof c === 'number' ? c : c.id];
 export const tideZone = (S, ahead = 0) => TIDE_PATH[(S.tide + ahead) % TIDE_PATH.length];
 export const current = S => (S.seat + S.moon) % S.players.length;
 export const turnsLeft = S => (MOONS - S.moon) * ROUNDS - S.round;
+// Points each player gets for a moon goal, given everyone's counts.
+export function goalPoints(n, moon) {
+  const [first, second] = goalPrize(moon), best = Math.max(...n), next = Math.max(0, ...n.filter(x => x < best));
+  const solo = n.filter(x => x === best).length === 1; // a tie for first uses up second place
+  return n.map(x => x === 0 ? 0 : x === best ? first : solo && x === next ? second : 0);
+}
+export const places = n => n.map(x => 1 + n.filter(y => y > x).length);
 export const owner = name => name === 'You' ? 'Your' : `${name}’s`;
 export const totalFood = p => p.food.p + p.food.a + p.food.s;
 
@@ -28,7 +35,7 @@ function refillOpen(S) {
 function washIn(S) { S.drift = Array.from({ length: 6 }, () => 'pas'[Math.floor(rand(S) * 3)]); }
 
 export function newGame(seats, { seed = Date.now() | 0, hands, goals, tutorial = false } = {}) {
-  const S = { v: 1, rng: seed, moon: 0, round: 0, seat: 0, tide: 0, ready: false, over: false, tutorial, log: [], discard: [], open: [], drift: [] };
+  const S = { v: 1, rng: seed, moon: 0, round: 0, seat: 0, tide: 0, tally: [], ready: false, over: false, tutorial, log: [], discard: [], open: [], drift: [] };
   S.deck = shuffle(S, CARDS.map(c => c.id));
   if (hands) S.deck = S.deck.filter(id => !hands.flat().includes(id));
   S.players = seats.map((s, i) => ({
@@ -205,12 +212,10 @@ export function createGame(S, agents, hooks = {}) {
   }
 
   function scoreGoal() {
-    const g = GOALS[S.goals[S.moon]], n = S.players.map(p => g.count(p)), [first, second] = goalPrize(S.moon);
-    const best = Math.max(...n), next = Math.max(0, ...n.filter(x => x < best));
-    // A tie for first uses up second place.
-    const solo = n.filter(x => x === best).length === 1;
-    S.players.forEach((p, i) => p.goals.push(n[i] === 0 ? 0 : n[i] === best ? first : solo && n[i] === next ? second : 0));
-    return { goal: g.name, counts: n, prizes: S.players.map(p => p.goals.at(-1)) };
+    const g = GOALS[S.goals[S.moon]], n = S.players.map(p => g.count(p)), prizes = goalPoints(n, S.moon);
+    S.players.forEach((p, i) => p.goals.push(prizes[i]));
+    (S.tally ||= [])[S.moon] = n; // kept so the page can show how each moon finished
+    return { goal: g.name, counts: n, prizes };
   }
 
   return async function run() {

@@ -1,7 +1,7 @@
 // Plays whole games headlessly and checks the rules hold. Run with: npm test
 import assert from 'node:assert/strict';
 import { CARDS, FAMILIES, powerText, POOLS } from '../js/data.js';
-import { newGame, createGame, score, card, quote } from '../js/engine.js';
+import { newGame, createGame, score, card, quote, goalPoints, places } from '../js/engine.js';
 import { bot } from '../js/bot.js';
 
 for (const c of CARDS) { assert(powerText(c.power), c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
@@ -46,3 +46,8 @@ totals.sort((a, b) => a - b);
 console.log('900 games passed. Scores min/median/max:', totals[0], totals[totals.length >> 1], totals.at(-1));
 console.log('average by part:', Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, +(v / totals.length).toFixed(1)])));
 console.log('2-player seat wins:', seatWins, ' beats random play:', vsChaos + '/300');
+// Moon goal prizes: ties share the higher prize, a tie for first removes second, zero scores nothing.
+assert.deepEqual(goalPoints([3, 2, 1], 0), [4, 2, 0]); assert.deepEqual(goalPoints([3, 3, 1], 0), [4, 4, 0]);
+assert.deepEqual(goalPoints([3, 1, 1], 1), [5, 3, 3]); assert.deepEqual(goalPoints([0, 0], 0), [0, 0]);
+assert.deepEqual(places([3, 3, 1]), [1, 1, 3]);
+A.tally.forEach((n, m) => assert.deepEqual(A.players.map(p => p.goals[m]), goalPoints(n, m))); assert.equal(A.tally.length, 4);

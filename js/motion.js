@@ -91,6 +91,7 @@ export function after(S, at, { look, viewer, flash, pulse }) {
       float(`+${drew} card${drew > 1 ? 's' : ''}`, person, 'tuck', FLY - 100);
     }
   });
+  if (now.drift.length > was.drift.length) document.querySelectorAll('#strand .tok').forEach((el, n) => el.animate([{ transform: 'translateX(70px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 600, delay: n * 50, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' })); // new food washes in
   if (flash !== null) S.players.forEach((_, i) => pop(spot(i, flash)));
   if (pulse) {
     const el = look === pulse.i ? find('z' + pulse.zone) : find(`m${pulse.i}-z${pulse.zone}`);

@@ -131,7 +131,7 @@ export function checkState(m) {
   return {
     moon: int(m.moon, 0, 4), round: int(m.round, 0, 6), seat: int(m.seat, 0, n), tide: int(m.tide, 0, 99), over: !!m.over, ready: !!m.ready,
     deck: Array(int(m.deck?.length, 0, 60)).fill(-1), discard: list(m.discard, 60, id), open: list(m.open, 3, id), drift: list(m.drift, 6, food),
-    goals: list(m.goals, 4, g => int(g, 0, GOALS.length - 1)), log: list(m.log, 12, l => str(l, 200)),
+    goals: list(m.goals, 4, g => int(g, 0, GOALS.length - 1)), tally: list(m.tally ?? [], 4, c => { const a = list(c, 3, x => int(x, 0, 999)); int(a.length, n, n); return a; }), log: list(m.log, 12, l => str(l, 200)),
     players: list(m.players, 3, p => ({
       name: str(p.name, 20), bot: !!p.bot, remote: !!p.remote, note: maybe(p.note, NOTES.length - 1),
       food: { p: int(p.food?.p, 0, 999), a: int(p.food?.a, 0, 999), s: int(p.food?.s, 0, 999) },

@@ -36,17 +36,16 @@
 <div id="game" hidden>
   <header>
     <strong class="brand">Slack Water</strong>
-    <div id="when"></div>
     <div id="tide"></div>
     <nav><button class="btn small" data-rules>Rules card</button><button class="btn small" id="quit">Leave game</button></nav>
   </header>
   <div class="cols">
     <section class="left" aria-label="Shore">
+      <div id="goalbar"></div>
       <div id="prompt" aria-live="polite"></div>
-      <div id="boardname"></div>
+      <div class="boardrow"><div id="boardname"></div><div id="when"></div></div>
+      <div id="strand"></div>
       <div id="shore"><div class="water" id="water"></div><div id="zones"></div></div>
-      <div id="hand"></div>
-      <div id="market"></div>
     </section>
     <aside>
       <div id="players"></div>
@@ -54,6 +53,7 @@
       <div id="log"></div>
     </aside>
   </div>
+  <section id="tray" aria-label="Cards"><div id="cardinfo" aria-live="polite"></div><div class="duo"><div id="hand"></div><div id="market"></div></div></section>
   <div id="coach" role="region" aria-label="Tutorial" hidden></div>
 </div>
 <div id="fx" aria-hidden="true"></div>

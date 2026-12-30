@@ -1,5 +1,5 @@
 import { CARDS, ZONES, FOODS, FAMILIES, WHEN, GOALS, NOTES, CROWDING, POOLS, MOONS, ROUNDS, powerText, goalPrize } from './data.js';
-import { newGame, createGame, quote, legal, score, tideZone, current, totalFood, owner } from './engine.js';
+import { newGame, createGame, quote, legal, score, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
 import { botFor } from './bot.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkRequest, checkMoon } from './online.js';
 import { art, foodIcon } from './art.js';
@@ -17,6 +17,8 @@ let S = null, viewer = 0, session = 0;
 let active = 0;       // seat whose turn it is: the main board follows it
 let pin = null;       // seat this person chose to zoom in on instead
 let look = 0;         // seat on the main board, worked out from the two above
+let inspect = null;  // face-up card being read
+let showOpen = false; // small screens: face-up cards opened by hand
 let pulse = null;     // { i, zone } just worked, shown once
 let wait = null;      // { kind:'turn'|'ask', req, resolve }
 let picked = null;    // card id chosen from hand
@@ -45,6 +47,21 @@ function cardHTML(id, { tag = 'div', attrs = '', cls = '' } = {}) {
     <span class="pow"><b>${WHEN[c.power.when]}:</b> ${powerText(c.power)}</span>
     <span class="fam">${FAMILIES[c.fam]}</span></${tag}>`;
 }
+// Small version for the tray. Its details show in the line above the cards.
+function slimHTML(id, { cls = '', attrs = '' } = {}) {
+  const c = CARDS[id];
+  return `<button class="card slim ${cls}" data-info="${id}" ${attrs}><span class="pic">${art(c)}<b class="pts" title="Points">${c.pts}</b></span>
+    <span class="name">${c.name}</span><span class="cost"><span class="sr">Costs ${costWords(c)}.</span>${costIcons(c)}</span>
+    <span class="homes" title="${c.zones.map(z => ZONES[z].name).join(' or ')}">${[0, 1, 2].map(z => `<i class="${c.zones.includes(z) ? 'z' + z : ''}"></i>`).join('')}</span></button>`;
+}
+function infoHTML(id) {
+  if (id === null) { // nothing being read: remind this person of their secret note
+    const me = S.players[viewer];
+    return me.note === null ? 'Pick a card to read it.' : `<b>Your secret note:</b> ${NOTES[me.note].text} (now ${NOTES[me.note].score(me)}). <span>Pick a card to read it.</span>`;
+  }
+  const c = CARDS[id];
+  return `<b>${c.name}</b> <span>${FAMILIES[c.fam]}. Lives in the ${c.zones.map(z => ZONES[z].name).join(' or ')}. Costs ${costWords(c)}. Room for ${c.room} young.</span> <span><b>${WHEN[c.power.when]}:</b> ${powerText(c.power)}</span>`;
+}
 function creatureHTML(c) {
   const d = CARDS[c.id], key = 'c-' + c.id, on = look === viewer && choice(key), tag = on ? 'button' : 'div';
   return `<${tag} data-at="c${c.id}" class="creature ${on ? 'can' : ''} ${flash === c.id ? 'flash' : ''}" ${on ? `data-key="${key}"` : ''} title="${d.name}: ${WHEN[d.power.when]}: ${powerText(d.power)}">
@@ -60,7 +77,15 @@ function render() {
   look = pin ?? (wait || S.over ? viewer : active);
   const focus = document.activeElement?.dataset?.fid;
   const tide = tideZone(S), me = S.players[viewer], p = S.players[look], mine = look === viewer;
-  $('#when').textContent = S.over ? 'Game over' : `Moon ${Math.min(S.moon + 1, MOONS)} of ${MOONS}, turn ${Math.min(S.round + 1, ROUNDS)} of ${ROUNDS}`;
+  const moon = Math.min(S.moon, MOONS - 1), round = Math.min(S.round, ROUNDS - 1);
+  const marks = (n, at, cls) => `<span class="${cls}" aria-hidden="true">${Array.from({ length: n }, (_, i) => `<i class="${i < at ? 'done' : i === at ? 'now' : ''}"></i>`).join('')}</span>`;
+  $('#when').innerHTML = S.over ? '<b>Game over</b>' : `<b>Moon ${moon + 1} of ${MOONS}, turn ${round + 1} of ${ROUNDS}</b>${marks(MOONS, moon, 'moons')}${marks(ROUNDS, round, 'pips')}`;
+  $('#goalbar').hidden = S.over;
+  if (S.moon < MOONS) {
+    const g = GOALS[S.goals[S.moon]], n = S.players.map(q => g.count(q)), pts = goalPoints(n, S.moon), left = ROUNDS - round, [first, second] = goalPrize(S.moon);
+    $('#goalbar').innerHTML = `<h2>${g.name}</h2><span>${first} points for most, ${second} for second. ${left === 1 ? '<b>Scores after this turn.</b>' : `Scores in ${left} turns.`}</span>
+      <span class="who">${S.players.map((q, i) => `<span class="${pts[i] === first ? 'lead' : ''}">${esc(q.name)} <b>${n[i]}</b>${pts[i] ? `, +${pts[i]}` : ''}</span>`).join('')}</span>`;
+  }
   $('#tide').innerHTML = `<span>Tide</span><ol>${[0, 1, 2, 3, 4].map(n => `<li class="z${tideZone(S, n)}" ${n ? '' : 'aria-current="true"'}>${n ? '' : 'Now: '}${ZONES[tideZone(S, n)].name}</li>`).join('')}</ol>`;
   $('#water').style.setProperty('--level', tide);
 
@@ -72,34 +97,56 @@ function render() {
     const canPool = q?.ok && allowed({ do: 'settle', id: picked, zone: zi });
     return `<section data-at="z${zi}" class="zone ${tide === zi ? 'tidal' : ''}" aria-label="${z.name}">
       <div class="zhead"><h3>${z.name}</h3>
-        <button class="btn work" data-work="${zi}" data-fid="w${zi}" ${workable ? '' : 'disabled'}>${z.act}<small>${y} ${unit}</small></button>
-        ${choice('zone-' + zi) && mine ? `<button class="btn small" data-key="zone-${zi}">Move here</button>` : tide === zi ? '<span class="tnote">Tide: 1 extra, or settle for 1 less</span>' : ''}</div>
+        <button class="btn work" data-work="${zi}" data-fid="w${zi}" ${workable ? '' : 'disabled'}>${z.act}<small>${y} ${unit}${tide === zi ? ' with tide' : ''}</small></button>
+        ${choice('zone-' + zi) && mine ? `<button class="btn small" data-key="zone-${zi}">Move here</button>` : tide === zi ? '<span class="tag">Tide is here</span>' : !S.over && tideZone(S, 1) === zi ? '<span class="tag next">Tide next turn</span>' : ''}</div>
+      ${tide === zi && !S.over ? `<span class="flow">Tide ${tideZone(S, 1) > tide ? 'going out' : 'coming in'}</span>` : ''}
       ${Array.from({ length: POOLS }, (_, n) => here[n] ? creatureHTML(here[n])
         : n === here.length && canPool ? `<button class="pool can" data-pool="${zi}" data-fid="p${zi}">Settle here<small>${payText(q.pay)}</small></button>`
-        : `<div class="pool">${n === here.length && q && !q.ok ? 'Not enough food' : CROWDING[n] ? `${CROWDING[n]} extra food` : ''}</div>`).join('')}
+        : `<div class="pool">${n === here.length && q && !q.ok ? 'Not enough food' : CROWDING[n] ? `${CROWDING[n]} extra food` : ''}${n === here.length && tide === zi && !(q && !q.ok) ? '<span class="less">Tide: 1 less food</span>' : ''}</div>`).join('')}
     </section>`;
   }).join('');
 
-  $('#market').innerHTML = `<div class="drift" data-at="drift"><h3>Driftline</h3><div>${S.drift.map(k => choice('drift-' + k) ? `<button data-at="drift-${k}" class="tok can" data-key="drift-${k}" aria-label="Take ${FOODS[k]}">${foodIcon(k)}</button>` : `<span data-at="drift-${k}" class="tok" title="${FOODS[k]}">${foodIcon(k)}</span>`).join('')}</div></div>
-    <div class="open"><h3>Face-up cards</h3><div class="cards">${S.open.map(id => choice('open-' + id) ? cardHTML(id, { tag: 'button', cls: 'can', attrs: `data-at="o${id}" data-key="open-${id}"` }) : cardHTML(id, { attrs: `data-at="o${id}"` })).join('')}
+  const drawing = S.open.some(id => choice('open-' + id)) || choice('deck'), foraging = Object.keys(FOODS).some(k => choice('drift-' + k));
+  $('#tray').className = `${drawing ? 'drawing' : ''} ${showOpen ? 'showopen' : ''}`;
+  if (inspect !== null && !S.open.includes(inspect)) inspect = null;
+  $('#cardinfo').innerHTML = infoHTML(picked ?? inspect);
+  $('#strand').innerHTML = `<h3>Driftline</h3><div class="slots" data-at="drift">${S.drift.map(k => choice('drift-' + k) ? `<button data-at="drift-${k}" class="tok can" data-key="drift-${k}" aria-label="Take ${FOODS[k]}">${foodIcon(k)}</button>` : `<span data-at="drift-${k}" class="tok" title="${FOODS[k]}">${foodIcon(k)}</span>`).join('')}${'<span class="gap"></span>'.repeat(Math.max(0, 6 - S.drift.length))}</div>
+    <span class="says">${foraging ? '<b>Take your food here.</b>' : 'Forage takes food from here.'} ${S.drift.length} of 6 left.</span>`;
+  $('#strand').classList.toggle('foraging', foraging);
+  $('#market').innerHTML = `<div class="open"><h3>${drawing ? 'Take a card' : 'Face-up cards'}</h3><div class="row">${S.open.map(id => choice('open-' + id) ? cardHTML(id, { tag: 'button', cls: 'can', attrs: `data-at="o${id}" data-key="open-${id}"` })
+      : slimHTML(id, { cls: inspect === id ? 'read' : '', attrs: `data-at="o${id}" data-inspect="${id}" data-fid="o${id}" aria-pressed="${inspect === id}"` })).join('')}
     ${choice('deck') ? `<button data-at="deck" class="deck can" data-key="deck">Deck<small>${S.deck.length} left</small></button>` : `<div data-at="deck" class="deck">Deck<small>${S.deck.length} left</small></div>`}</div></div>`;
 
-  $('#hand').innerHTML = `<div class="handbar"><h3>${esc(owner(me.name))} hand</h3><span class="store" data-at="store">${Object.keys(FOODS).map(k => `<span data-at="store-${k}" title="${FOODS[k]}">${foodIcon(k)} ${me.food[k]} <span class="fw">${FOODS[k]}</span></span>`).join('')}</span>${me.note === null ? '' : `<span class="secret"><b>Secret note:</b> ${NOTES[me.note].text} (now ${NOTES[me.note].score(me)})</span>`}</div>
-    <div class="cards">${me.hand.map(id => {
+  const scrolled = $('#hand .row')?.scrollLeft || 0;
+  $('#hand').innerHTML = `<div class="handbar"><h3>${esc(owner(me.name))} hand, ${me.hand.length}</h3><span class="store" data-at="store">${Object.keys(FOODS).map(k => `<span data-at="store-${k}" title="${FOODS[k]}">${foodIcon(k)} ${me.food[k]} <span class="fw">${FOODS[k]}</span></span>`).join('')}</span><button class="btn small" id="toggleopen" aria-expanded="${showOpen}">${showOpen ? 'Hide' : 'See'} face-up cards</button></div>
+    <div class="row">${me.hand.map(id => {
       const key = 'hand-' + id;
-      if (choice(key)) return cardHTML(id, { tag: 'button', cls: 'can', attrs: `data-at="h${id}" data-key="${key}"` });
+      if (choice(key)) return slimHTML(id, { cls: 'can', attrs: `data-at="h${id}" data-key="${key}"` });
       const ok = CARDS[id].zones.some(z => quote(S, me, id, z)?.ok);
-      return cardHTML(id, { tag: 'button', cls: `${picked === id ? 'picked' : ''} ${ok ? '' : 'poor'}`, attrs: `data-at="h${id}" data-card="${id}" data-fid="h${id}" aria-pressed="${picked === id}" ${myTurn() ? '' : 'disabled'}` });
+      return slimHTML(id, { cls: `${picked === id ? 'picked' : ''} ${ok ? '' : 'poor'}`, attrs: `data-at="h${id}" data-card="${id}" data-fid="h${id}" aria-pressed="${picked === id}"` });
     }).join('') || '<p>No cards. Survey the Drop-off to draw some.</p>'}</div>`;
+  $('#hand .row').scrollLeft = scrolled;
 
   $('#boardname').innerHTML = `<h2 class="seat${look}">${esc(owner(p.name))} shore</h2>${mine ? '' : `<span class="store">${Object.keys(FOODS).map(k => `<span title="${FOODS[k]}">${foodIcon(k)} ${p.food[k]}</span>`).join('')}</span><span>${plural(p.hand.length, 'card')} in hand</span>`}
     ${pin === null ? '' : `<button class="btn small" data-follow>${wait || S.over ? 'Back to my shore' : 'Follow the turn'}</button>`}`;
   $('#players').innerHTML = `<h3>Everyone’s shore</h3><div class="minis">${S.players.map(miniHTML).join('')}</div>`;
-  $('#goals').innerHTML = `<h3>Moon goals</h3><ol>${S.goals.map((g, m) => `<li class="${m === S.moon ? 'on' : ''}"><b>${GOALS[g].name}</b><small>${m < S.moon ? S.players.map(q => `${esc(q.name)} +${q.goals[m]}`).join(', ') : `${goalPrize(m).join(' or ')} points. ${S.players.map(q => `${esc(q.name)} ${GOALS[g].count(q)}`).join(', ')}`}</small></li>`).join('')}</ol>`;
+  $('#goals').innerHTML = `<h3>Moon goals</h3><ol>${S.goals.map((g, m) => `<li class="${m === S.moon ? 'on' : m < S.moon ? 'past' : ''}"><span>Moon ${m + 1}${m < S.moon ? ', finished' : m === S.moon ? ', now' : ''}</span><b>${GOALS[g].name}</b>${m < S.moon ? standings(m) : `<small>${goalPrize(m)[0]} points for most, ${goalPrize(m)[1]} for second</small>`}</li>`).join('')}</ol>`;
   $('#log').innerHTML = `<h3>What happened</h3><ul>${S.log.slice(-9).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
   renderPrompt(); renderCoach();
   after(S, at, { look, viewer, flash, pulse }); pulse = null;
   if (focus) document.querySelector(`[data-fid="${focus}"]`)?.focus({ preventScroll: true });
+}
+const ORD = ['1st', '2nd', '3rd'];
+// How a finished moon was placed. Games saved before counts were kept only know the points.
+function placing(m) {
+  const n = S.tally?.[m], pts = S.players.map(q => q.goals[m] ?? 0), pl = n ? places(n) : places(pts);
+  return S.players.map((q, i) => ({ i, name: q.name, place: pl[i], count: n?.[i], pts: pts[i] })).sort((a, b) => a.place - b.place || a.i - b.i);
+}
+const medal = (place, pts) => `<span class="medal ${pts ? 'p' + place : ''}">${ORD[place - 1]}</span>`;
+const standings = m => `<span class="stand">${placing(m).map(x => `<span>${medal(x.place, x.pts)}<span>${esc(x.name)}${x.count === undefined ? '' : ` <small>had ${x.count}</small>`}</span><b>+${x.pts}</b></span>`).join('')}</span>`;
+function badges(i) {
+  const done = Math.min(S.moon, MOONS), won = Array.from({ length: done }, (_, m) => placing(m).find(x => x.i === i));
+  return done ? `<span class="badges">${won.map((x, m) => `<span title="Moon ${m + 1}: ${ORD[x.place - 1]}, +${x.pts}">${medal(x.place, x.pts)}</span>`).join('')}</span>` : '';
 }
 function miniHTML(q, i) {
   const s = score(q), total = i === viewer || S.over ? s.total : s.total - s.note, turn = !S.over && i === active;
@@ -108,7 +155,7 @@ function miniHTML(q, i) {
     return `<span class="mcell full" data-at="m${i}-${c.id}" title="${CARDS[c.id].name}: ${c.young} young${c.shoal ? `, ${c.shoal} tucked` : ''}">${art(CARDS[c.id])}${c.young + c.shoal ? `<b>${c.young + c.shoal}</b>` : ''}</span>`;
   }).join('')}</span>`).join('');
   return `<button class="mini seat${i} ${turn ? 'turn' : ''}" data-look="${i}" data-fid="l${i}" aria-pressed="${i === look}" aria-label="Zoom in on ${esc(owner(q.name))} shore. ${total} points, ${plural(q.shore.flat().length, 'creature')}.${turn ? ' Playing now.' : ''}">
-    <span class="mhead" data-at="p${i}"><b>${esc(q.name)}${(net || guest) && i === viewer ? ' (you)' : ''}</b><span class="n">${total}</span><small>${turn ? 'Playing now' : `${plural(q.hand.length, 'card')}, ${totalFood(q)} food`}</small></span>
+    <span class="mhead" data-at="p${i}"><b>${esc(q.name)}${(net || guest) && i === viewer ? ' (you)' : ''}</b><span class="n">${total}</span><small>${turn ? 'Playing now' : `${plural(q.hand.length, 'card')}, ${totalFood(q)} food`}</small>${badges(i)}</span>
     <span class="mgrid" data-at="grid${i}" style="--level:${tideZone(S)}"><span class="mwater"></span>${cells}</span></button>`;
 }
 const payText = pay => { const s = Object.entries(pay).filter(([, n]) => n).map(([k, n]) => `${n} ${FOODS[k]}`).join(', '); return s ? 'Pay ' + s : 'Free'; };
@@ -119,7 +166,7 @@ function renderPrompt() {
   else if (notice) h = `<b>${notice}</b>`;
   else if (!wait) {
     const i = thinking ?? current(S) ?? 0, away = net && S.players[i].remote && !net.here(i);
-    h = away ? `<b>${esc(S.players[i].name)} lost connection.</b> They can rejoin with the same link. ${canHandOver(i)}` : `<b>${esc(S.players[i].name)} is ${thinking === null ? 'playing' : 'choosing'}</b>${S.log.length ? ` <span class="cap">${esc(S.log.at(-1))}</span>` : ''}`;
+    h = away ? `<b>${esc(S.players[i].name)} lost connection.</b> They can rejoin with the same link. ${canHandOver(i)}` : `<b>${esc(S.players[i].name)} ${S.players[i].name === 'You' ? 'are' : 'is'} ${thinking === null ? 'playing' : 'choosing'}</b>${S.log.length ? ` <span class="cap">${esc(S.log.at(-1))}</span>` : ''}`;
   }
   else if (wait.kind === 'turn') h = picked === null ? '<b>Your turn.</b> Pick a card to settle, or work a zone.' : `<b>${CARDS[picked].name}:</b> choose a pool. <button class="btn small" id="unpick">Put it back</button>`;
   else h = `<b>${esc(wait.req.prompt)}</b> ${wait.req.options.map(o => `<button class="btn small" data-key="${o.key}">${o.key.startsWith('drift-') || o.key.startsWith('food-') ? foodIcon(o.key.at(-1)) + ' ' : ''}${esc(o.label)}</button>`).join('')}${wait.req.optional ? '<button class="btn small quiet" data-key="">Skip</button>' : ''}`;
@@ -160,7 +207,10 @@ const openGame = () => { $('#home').hidden = true; $('#game').hidden = false; wi
 
 const pickHTML = (req, hand) => `<h2>${esc(req.prompt)}</h2><div class="picks">${req.options.map(o => `<button class="btn" data-v="${o.key}">${req.type === 'start' ? foodIcon(o.key.at(-1)) + ' ' : ''}${esc(o.label)}${o.detail ? `<small>${esc(o.detail)}</small>` : ''}</button>`).join('')}</div>
   <p>Your opening hand:</p><div class="cards">${hand.map(id => cardHTML(id)).join('')}</div>`;
-const moonHTML = (m, moon, button) => `<h2>Moon ${moon} is over</h2><p>Goal: ${esc(m.goal)}</p><table><thead><tr><th scope="col">Player</th><th scope="col">Count</th><th scope="col">Points</th></tr></thead><tbody>${S.players.map((p, i) => `<tr><th scope="row">${esc(p.name)}</th><td>${m.counts[i]}</td><td>${m.prizes[i]}</td></tr>`).join('')}</tbody></table><p>${button}</p>`;
+const moonHTML = (m, moon, button) => {
+  const pl = places(m.counts), rows = S.players.map((p, i) => ({ p, i })).sort((a, b) => pl[a.i] - pl[b.i] || a.i - b.i);
+  return `<h2>Moon ${moon} is over</h2><p>Goal: <b>${esc(m.goal)}</b></p><table class="placed"><thead><tr><th scope="col">Place</th><th scope="col">Player</th><th scope="col">Count</th><th scope="col">Points</th><th scope="col">All moons</th></tr></thead><tbody>${rows.map(({ p, i }) => `<tr><td>${medal(pl[i], m.prizes[i])}</td><th scope="row">${esc(p.name)}</th><td>${m.counts[i]}</td><td><b>+${m.prizes[i]}</b></td><td>${p.goals.reduce((a, b) => a + b, 0)}</td></tr>`).join('')}</tbody></table><p>${button}</p>`;
+};
 
 function broadcast() { if (net) for (const seat of net.seats.keys()) net.send(seat, { t: 'state', S: hideFrom(S, seat), flash, thinking, active, pulse }); }
 
@@ -175,7 +225,7 @@ function start(state) {
       seen = viewer = i; pin = null;
     }
   }
-  const wants = (kind, req) => new Promise(resolve => { wait = { kind, req, resolve }; if (kind === 'ask') pin = null; render(); });
+  const wants = (kind, req) => new Promise(resolve => { wait = { kind, req, resolve }; if (kind === 'ask') pin = null; render(); if (req?.type === 'food') $('#strand').scrollIntoView({ block: 'nearest' }); });
   const human = {
     async turn(_, i) { await toSeat(i); return live(await wants('turn')); },
     async ask(_, i, req) {
@@ -306,7 +356,7 @@ function join(room, name) {
         else if (m.t === 'ask') {
           const req = checkRequest(m.req);
           if (req.type === 'note' || req.type === 'start') pressed(pickHTML(req, S.players[viewer].hand), '.picks button').then(v => guest?.answer(m.n, v));
-          else { wait = { kind: 'ask', req, resolve: v => guest.answer(m.n, v) }; pin = null; render(); }
+          else { wait = { kind: 'ask', req, resolve: v => guest.answer(m.n, v) }; pin = null; render(); if (req.type === 'food') $('#strand').scrollIntoView({ block: 'nearest' }); }
         }
         if (m.t === 'ended' && !S?.over) { notice = 'The host left. You’ll rejoin if they come back.'; wait = null; $('#modal').close(); S ? render() : waiting(notice); }
       } catch (e) { console.error(e); guest.close(); ended('This game sent something that doesn’t make sense'); }
@@ -351,9 +401,12 @@ document.addEventListener('click', e => {
   if ('look' in d) { const i = +d.look; pin = i === (wait || S.over ? viewer : active) ? null : i; render(); return; }
   if ('follow' in d) { pin = null; render(); return; }
   if ('key' in d && wait?.kind === 'ask') return act(d.key || null);
+  if ('inspect' in d) { inspect = inspect === +d.inspect ? null : +d.inspect; picked = null; render(); return; }
+  if (b.id === 'toggleopen') { showOpen = !showOpen; render(); return; }
+  if ('card' in d && !myTurn()) { $('#cardinfo').innerHTML = infoHTML(+d.card); return; } // readable at any time
   if (myTurn()) {
     if ('work' in d) { const a = { do: 'work', zone: +d.work }; if (allowed(a)) act(a); return; }
-    if ('card' in d) { picked = picked === +d.card ? null : +d.card; pin = null; render(); $('.pool.can')?.scrollIntoView({ block: 'nearest', behavior: quick ? 'auto' : 'smooth' }); return; }
+    if ('card' in d) { picked = picked === +d.card ? null : +d.card; inspect = null; pin = null; render(); $('.pool.can')?.scrollIntoView({ block: 'nearest', behavior: quick ? 'auto' : 'smooth' }); return; }
     if ('pool' in d) { const a = { do: 'settle', id: picked, zone: +d.pool }; if (allowed(a)) act(a); return; }
   }
   if ('handover' in d) return handOver(+d.handover);
@@ -370,6 +423,12 @@ document.addEventListener('click', e => {
     case 'print': return window.print();
   }
 });
+// Pointing at or tabbing to a small card reads it out above the tray.
+const readCard = e => { const c = e.target.closest?.('[data-info]'); if (S && $('#cardinfo')) $('#cardinfo').innerHTML = infoHTML(c ? +c.dataset.info : picked ?? inspect); };
+$('#tray').addEventListener('pointerover', e => { if (e.pointerType === 'mouse') readCard(e); });
+$('#tray').addEventListener('pointerleave', () => { if (S) $('#cardinfo').innerHTML = infoHTML(picked ?? inspect); });
+$('#tray').addEventListener('focusin', readCard);
+new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').offsetHeight + 'px')).observe($('#tray'));
 $('#rules').innerHTML = rulesHTML;
 renderHome();
 const invited = cleanRoom(new URLSearchParams(location.search).get('join'));
