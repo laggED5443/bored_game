@@ -1,7 +1,9 @@
 import { CARDS, ZONES, FOODS, FAMILIES, WHEN, EFFECTS, effectOf, GOALS, NOTES, CROWDING, POOLS, MOONS, ROUNDS, powerText, goalPrize } from './data.js';
-import { newGame, createGame, quote, legal, score, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
+import { newGame, createGame, quote, legal, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
 import { botFor } from './bot.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkRequest, checkMoon } from './online.js';
+import { gameHistory } from './history.js';
+import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
 import { rulesHTML } from './rules.js';
 import { before, after, resetMotion } from './motion.js';
@@ -35,6 +37,9 @@ let flash = null;     // creature whose power just ran
 let thinking = null;  // seat of the person being waited for
 let net = null, lobby = null;    // set while hosting an online game
 let guest = null, notice = '';   // set while playing in someone else's
+let past = null;      // the history record being looked at, if any
+let kept = null;      // whether the game that just ended was stored
+const pastGames = gameHistory('tideline');
 
 /* ---------- drawing ---------- */
 const costIcons = c => [...c.cost].map(foodIcon).join('');
@@ -202,7 +207,7 @@ function badges(i) {
   return done ? `<span class="badges">${won.map((x, m) => `<span title="Moon ${m + 1}: ${ORD[x.place - 1]}, +${x.pts}">${medal(x.place, x.pts)}</span>`).join('')}</span>` : '';
 }
 function miniHTML(q, i) {
-  const s = score(q), total = i === viewer || S.over ? s.total : s.total - s.note, turn = !S.over && i === active;
+  const s = scoreOf(S, i), total = i === viewer || S.over ? s.total : s.total - s.note, turn = !S.over && i === active;
   const cells = ZONES.map((z, zi) => `<span class="mrow" data-at="m${i}-z${zi}">${Array.from({ length: POOLS }, (_, n) => {
     const c = q.shore[zi][n]; if (!c) return '<span class="mcell"></span>';
     return `<span class="mcell full" data-at="m${i}-${c.id}">${art(CARDS[c.id])}${c.young + c.shoal ? `<b>${c.young + c.shoal}</b>` : ''}</span>`;
@@ -215,7 +220,7 @@ const payText = pay => { const s = Object.entries(pay).filter(([, n]) => n).map(
 
 function renderPrompt() {
   const el = $('#prompt'); let h;
-  if (S.over) h = '<b>The game is over.</b> <button class="btn small" id="results">See final scores</button>';
+  if (S.over) h = `<b>${past ? `Finished ${when(past.at)}.` : 'The game is over.'}</b> <button class="btn small" id="results">See final scores</button>`;
   else if (notice) h = `<b>${notice}</b>`;
   else if (!wait) {
     const i = thinking ?? current(S) ?? 0, away = net && S.players[i].remote && !net.here(i);
@@ -243,20 +248,41 @@ function modal(html, { closable = false } = {}) {
 }
 const pressed = (html, sel) => new Promise(res => { const m = modal(html); m.querySelectorAll(sel).forEach(b => b.onclick = () => { m.close(); res(b.dataset.v); }); });
 function results() {
-  const s = S.players.map(p => ({ p, ...score(p) })).sort((a, b) => b.total - a.total || totalFood(b.p) - totalFood(a.p));
-  const tie = s[1].total === s[0].total && totalFood(s[1].p) === totalFood(s[0].p);
+  const s = ranking(S), tie = winners(S).length > 1;
   modal(`<h2>${tie ? 'A shared shore: it’s a tie' : `${esc(s[0].p.name)} ${s[0].p.name === 'You' ? 'win' : 'wins'}`}</h2>
     <table><thead><tr><td></td>${s.map(x => `<th scope="col">${esc(x.p.name)}</th>`).join('')}</tr></thead><tbody>
     ${[['Creatures', 'creatures'], ['Young', 'young'], ['Tucked cards', 'tucked'], ['Moon goals', 'goals'], ['Secret note', 'note'], ['Total', 'total']].map(([l, k]) => `<tr class="${k}"><th scope="row">${l}</th>${s.map(x => `<td>${x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p>${s.map(x => `${esc(x.p.name)}: ${NOTES[x.p.note].name}`).join('. ')}.</p>
-    <p><button class="btn main" id="again">New game</button> <button class="btn" data-close>Look at the shores</button></p>`, { closable: true });
+    ${past ? '' : `<p><small>${kept ? 'Saved to Past games on this device.' : 'This browser would not store the game, so it is not in Past games.'}</small></p>`}
+    <p>${past ? '<button class="btn main" id="topast">Back to past games</button>' : '<button class="btn main" id="again">New game</button>'} <button class="btn" data-close>Look at the shores</button></p>`, { closable: true });
+}
+
+/* ---------- past games ---------- */
+const when = at => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const keep = () => { try { kept = pastGames.add(toRecord(S, viewer)); } catch (e) { console.error(e); kept = false; } };
+function showPast(problem = '') {
+  const all = pastGames.list();
+  modal(`<h2>Past games</h2>${problem ? `<p role="alert"><b>${problem}</b></p>` : ''}
+    ${all.length ? `<p>Kept on this device only. Clearing your browser data removes them.</p><ul class="pastlist">${all.map(r => {
+      const won = r.players.filter(p => p.won), mine = r.players[r.you].won, date = esc(when(r.at));
+      return `<li><div><b>${won.length > 1 && mine ? 'You tied' : mine ? 'You won' : `${esc(won.map(p => p.name).join(' and '))} won`}</b> <small>${date}</small>
+        <span>${r.players.map(p => `${esc(p.name)}${p.kind === 'you' && p.name !== 'You' ? ' (you)' : ''} <b>${p.score}</b>`).join(', ')}</span></div>
+        <button class="btn small" data-past="${esc(r.id)}" aria-label="See the shores from ${date}">See shores</button><button class="btn small quiet" data-forget="${esc(r.id)}" aria-label="Delete the game from ${date}">Delete</button></li>`;
+    }).join('')}</ul>` : '<p>No games here yet. Finished games are added by themselves.</p>'}
+    <p><button class="btn" data-close>Close</button></p>`, { closable: true });
+}
+function review(id) {
+  const r = pastGames.list().find(x => x.id === id); let G;
+  try { G = fromRecord(r); } catch (e) { console.error(e); return showPast('That game can’t be opened.'); }
+  session++; S = G; past = r; viewer = active = r.you; pin = null; wait = null; picked = null; flash = null; pulse = null; thinking = null; step = -1;
+  resetMotion(); $('#modal').close(); openGame();
 }
 
 /* ---------- running a game ---------- */
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isLocal = p => !p.bot && !p.remote;
-const openGame = () => { $('#home').hidden = true; $('#game').hidden = false; window.scrollTo(0, 0); render(); };
+const openGame = () => { $('#home').hidden = true; $('#game').hidden = false; $('#quit').textContent = past ? 'Back to past games' : 'Leave game'; window.scrollTo(0, 0); render(); };
 
 const pickHTML = (req, hand) => `<h2>${esc(req.prompt)}</h2><div class="picks">${req.options.map(o => `<button class="btn" data-v="${o.key}">${req.type === 'start' ? foodIcon(o.key.at(-1)) + ' ' : ''}${esc(o.label)}${o.detail ? `<small>${esc(o.detail)}</small>` : ''}</button>`).join('')}</div>
   <p>Your opening hand:</p><div class="cards">${hand.map(id => cardHTML(id)).join('')}</div>`;
@@ -300,7 +326,11 @@ function start(state) {
     return { turn: call('turn'), ask: call('ask') };
   };
   const hooks = {
-    save: s => { if (mine === session && !s.tutorial) s.over ? store.clear() : store.set(s); },
+    save: s => {
+      if (mine !== session) return;
+      if (s.over) keep();
+      if (!s.tutorial) s.over ? store.clear() : store.set(s);
+    },
     async event(ev) {
       await live();
       flash = ev.creature ?? null; pulse = ev.zone === undefined ? null : { i: ev.i, zone: ev.zone }; broadcast(); render();
@@ -326,7 +356,7 @@ function oneHere(s) {
 function home() {
   session++; net?.close(); net = null; guest?.close(); guest = null; notice = ''; lobby = null;
   if (location.search) history.replaceState(null, '', location.pathname);
-  S = null; wait = null; thinking = null; step = -1; pin = null; resetMotion(); renderHome();
+  S = null; past = null; wait = null; thinking = null; step = -1; pin = null; resetMotion(); renderHome();
   $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true;
 }
 
@@ -405,7 +435,7 @@ function join(room, name) {
           pulse = m.pulse && S.players[m.pulse.i] && ZONES[m.pulse.zone] ? { i: Number(m.pulse.i), zone: Number(m.pulse.zone) } : null;
           if (first) { $('#modal').close(); openGame(); }
           if (!S.players[viewer].hand.includes(picked)) picked = null;
-          render(); if (S.over && !was) { pin = null; wait = null; render(); results(); }
+          render(); if (S.over && !was) { keep(); pin = null; wait = null; render(); results(); }
         } else if (!S) return;
         else if (m.t === 'moon') modal(moonHTML(checkMoon(m.m, S.players.length), Number(m.moon) || 1, '<button class="btn main" data-close>Keep playing</button>'), { closable: true });
         else if (m.t === 'turn') { wait = { kind: 'turn', resolve: v => guest.answer(m.n, v) }; render(); }
@@ -423,7 +453,7 @@ function act(v) { const w = wait; wait = null; picked = null; renderPrompt(); w.
 const KINDS = { human: 'You', online: 'A friend online', easy: 'Computer, easy', medium: 'Computer, medium', hard: 'Computer, hard', off: 'Nobody' };
 let seats = [{ name: 'You', kind: 'human' }, { name: 'Marnie', kind: 'medium' }, { name: 'Pike', kind: 'off' }, { name: 'Wren', kind: 'off' }];
 function renderHome() {
-  $('#resume').hidden = !store.get();
+  $('#resume').hidden = !store.get(); $('#past').hidden = !pastGames.list().length;
   $('#seats').innerHTML = seats.map((s, i) => `<div class="seat"><label>Player ${i + 1}<input maxlength="14" data-name="${i}" ${s.kind === 'online' ? 'disabled value="Chosen by friend"' : `value="${esc(s.name)}"`}></label>
     <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i >= 2) && (v !== 'online' || i) && (v !== 'human' || !i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
 }
@@ -459,6 +489,11 @@ document.addEventListener('click', e => {
     if ('card' in d) { picked = picked === +d.card ? null : +d.card; pin = null; render(); $('.pool.can')?.scrollIntoView({ block: 'nearest', behavior: quick ? 'auto' : 'smooth' }); return; }
     if ('pool' in d) { const a = { do: 'settle', id: picked, zone: +d.pool }; if (allowed(a)) act(a); return; }
   }
+  if ('past' in d) return review(d.past);
+  if ('forget' in d) { // asks once more on the same button
+    if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete for good'; b.ariaLabel = null; return; }
+    const ok = pastGames.remove(d.forget); showPast(ok ? '' : 'This browser would not delete that game.'); $('#modal .pastlist button, #modal [data-close]')?.focus(); $('#past').hidden = !pastGames.list().length; return;
+  }
   if ('handover' in d) return handOver(+d.handover);
   switch (b.id) {
     case 'begin': { const G = lobby.S; lobby = null; $('#modal').close(); return start(G); }
@@ -468,7 +503,9 @@ document.addEventListener('click', e => {
     case 'unpick': picked = null; return render();
     case 'next': step = stepNow().last ? -1 : step + 1; return render();
     case 'skip': step = -1; return render();
-    case 'quit': case 'again': return home();
+    case 'past': return showPast();
+    case 'quit': case 'topast': { const back = past; home(); if (back) showPast(); return; }
+    case 'again': return home();
     case 'results': return results();
     case 'print': return window.print();
   }

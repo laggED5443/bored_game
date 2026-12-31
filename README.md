@@ -21,6 +21,10 @@ The host's browser runs the game and friends connect to it directly over WebRTC.
 
 The host's browser holds every hand, so a determined host could look. Play with people you trust.
 
+## Past games
+
+Finished games, with their final shores and scores, are kept in the browser that played them, up to the latest 300. "Past games" on the home screen opens or deletes them. They do not move between devices, and clearing browser data removes them.
+
 ## Third-party code
 
 `vendor/peerjs.min.js` is PeerJS 1.5.5, MIT licensed (`vendor/peerjs.LICENSE`).
