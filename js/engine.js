@@ -222,6 +222,8 @@ export function createGame(S, agents, hooks = {}) {
     if (!S.ready) {
       for (let i = 0; i < S.players.length; i++) {
         const p = S.players[i];
+        if (p.note !== null) continue; // resumed: this player has already chosen
+        hooks.save?.(S); // before the food is added, so resuming here cannot add it twice
         const f = await ask(i, { type: 'start', prompt: 'Choose 1 extra food to start with', options: Object.keys(FOODS).map(k => ({ key: 'food-' + k, label: FOODS[k] })) });
         p.food[f.slice(5)]++;
         const n = await ask(i, { type: 'note', prompt: 'Choose a secret note to score at the end', options: p.offer.map(x => ({ key: 'note-' + x, label: NOTES[x].name, detail: NOTES[x].text })) });

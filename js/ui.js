@@ -13,6 +13,14 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const SAVE = 'slack-water-save';
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } }, set(S) { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* storage blocked: play on without saving */ } }, clear() { try { localStorage.removeItem(SAVE); } catch { /* same */ } } };
 
+// The name a guest joined with. Finding one for the room in the address means a reload can rejoin by itself.
+const seatName = {
+  key: room => 'slack-water-seat-name-' + room,
+  get(room) { try { return localStorage.getItem(this.key(room)); } catch { return null; } },
+  set(room, name) { try { localStorage.setItem(this.key(room), name); } catch { /* storage blocked: a reload asks again */ } },
+  clear(room) { try { localStorage.removeItem(this.key(room)); } catch { /* same */ } },
+};
+
 let S = null, viewer = 0, session = 0;
 let active = 0;       // seat whose turn it is: the main board follows it
 let pin = null;       // seat this person chose to zoom in on instead
@@ -371,6 +379,7 @@ function join(room, name) {
   const mine = ++session; step = -1; S = null; wait = null;
   const waiting = text => modal(`<h2>Joining the game</h2><p role="status">${text}</p><button class="btn" id="again">Leave</button>`);
   const ended = text => { wait = null; modal(`<h2>${text}</h2><button class="btn main" id="again">Go home</button>`); };
+  history.replaceState(null, '', `${location.pathname}?join=${room}`); seatName.set(room, name);
   waiting('Connecting…');
   guest = joinRoom({ room, name,
     onStatus(s, why) {
@@ -380,6 +389,12 @@ function join(room, name) {
     },
     onMessage(m) {
       if (mine !== session) return;
+      // These can arrive before the first state, so they come before anything that needs a game.
+      if (m.t === 'full' || m.t === 'replaced') seatName.clear(room); // no seat left to rejoin
+      if (m.t === 'full') return ended('This game is already full');
+      if (m.t === 'elsewhere') return ended('You opened this game in another tab');
+      if (m.t === 'replaced') return ended('The computer took over your seat');
+      if (m.t === 'ended') { if (!S?.over) { notice = 'The host left. You’ll rejoin if they come back.'; wait = null; $('#modal').close(); S ? render() : waiting(notice); } return; }
       try {
         if (m.t === 'welcome') { notice = ''; if (!S) waiting('You’re in. The game starts when the host is ready.'); }
         else if (m.t === 'state') {
@@ -401,11 +416,7 @@ function join(room, name) {
           if (req.type === 'note' || req.type === 'start') pressed(pickHTML(req, S.players[viewer].hand), '.picks button').then(v => guest?.answer(m.n, v));
           else { wait = { kind: 'ask', req, resolve: v => guest.answer(m.n, v) }; pin = null; render(); if (req.type === 'food') $('#strand').scrollIntoView({ block: 'nearest' }); }
         }
-        if (m.t === 'ended' && !S?.over) { notice = 'The host left. You’ll rejoin if they come back.'; wait = null; $('#modal').close(); S ? render() : waiting(notice); }
       } catch (e) { console.error(e); guest.close(); ended('This game sent something that doesn’t make sense'); }
-      if (m.t === 'full') ended('This game is already full');
-      if (m.t === 'elsewhere') ended('You opened this game in another tab');
-      if (m.t === 'replaced') ended('The computer took over your seat');
     } });
 }
 function act(v) { const w = wait; wait = null; picked = null; renderPrompt(); w.resolve(v); }
@@ -483,5 +494,7 @@ $('#rules').innerHTML = rulesHTML;
 renderHome();
 const invited = cleanRoom(new URLSearchParams(location.search).get('join'));
 if (invited) { $('#room').value = invited; $('#join h2').textContent = 'You’re invited to a game'; $('#who').focus(); }
+const knownAs = invited && seatName.get(invited);
+if (knownAs) { $('#who').value = knownAs; join(invited, knownAs); }
 // Leaving the page by accident would end an online game for everyone.
 addEventListener('beforeunload', e => { if (net && S && !S.over) e.preventDefault(); });

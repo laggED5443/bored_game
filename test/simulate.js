@@ -41,6 +41,10 @@ let snap; const mk = () => newGame([{ name: 'A' }, { name: 'B' }], { seed: 7 });
 const A = mk(); let k = 0; await createGame(A, [bot, bot], { save: S => { if (++k === 20) snap = JSON.stringify(S); } })();
 const B = JSON.parse(snap); await createGame(B, [bot, bot])();
 assert.deepEqual(B.players, A.players);
+// The same must hold for a game saved while players are still choosing their starting food and note.
+const setups = []; await createGame(mk(), [bot, bot], { save: S => { if (!S.ready) setups.push(JSON.stringify(S)); } })();
+assert.equal(setups.length, 2);
+for (const s of setups) { const C = JSON.parse(s); await createGame(C, [bot, bot])(); assert.deepEqual(C.players, A.players); }
 
 totals.sort((a, b) => a - b);
 console.log('900 games passed. Scores min/median/max:', totals[0], totals[totals.length >> 1], totals.at(-1));

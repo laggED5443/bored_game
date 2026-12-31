@@ -17,7 +17,7 @@ There is no build step and nothing to install.
 
 ## Online play
 
-The host's browser runs the game and friends connect to it directly over WebRTC. The free public PeerJS service introduces the browsers. To use your own server, edit `js/config.js`. The host must keep the page open; if it reloads, "Resume saved game" reopens the same room.
+The host's browser runs the game and friends connect to it directly over WebRTC. The free public PeerJS service introduces the browsers. To use your own server, edit `js/config.js`. The host must keep the page open; if it reloads, "Resume saved game" reopens the same room. A guest who reloads rejoins their seat automatically.
 
 The host's browser holds every hand, so a determined host could look. Play with people you trust.
 
