@@ -270,19 +270,11 @@ function broadcast() { if (net) for (const seat of net.seats.keys()) net.send(se
 function start(state) {
   S = state; const mine = ++session; picked = null; wait = null; flash = null; thinking = null;
   viewer = Math.max(0, S.players.findIndex(isLocal)); pin = null; pulse = null; active = current(S) ?? viewer; resetMotion();
-  let seen = S.players.filter(isLocal).length > 1 ? -1 : viewer;
   const live = v => mine === session ? v : new Promise(() => {}); // a left game simply stops
-  async function toSeat(i) {
-    if (seen !== i) {
-      S.over || await pressed(`<h2>Pass to ${esc(S.players[i].name)}</h2><p>Their hand shows when you continue.</p><button class="btn main" data-v="1">I’m ${esc(S.players[i].name)}</button>`, 'button');
-      seen = viewer = i; pin = null;
-    }
-  }
   const wants = (kind, req) => new Promise(resolve => { wait = { kind, req, resolve }; if (kind === 'ask') pin = null; render(); if (req?.type === 'food') $('#strand').scrollIntoView({ block: 'nearest' }); });
   const human = {
-    async turn(_, i) { await toSeat(i); return live(await wants('turn')); },
+    async turn() { return live(await wants('turn')); },
     async ask(_, i, req) {
-      await toSeat(i);
       if (req.type === 'note' || req.type === 'start') { render(); return live(await pressed(pickHTML(req, S.players[i].hand), '.picks button')); }
       return live(await wants('ask', req));
     },
@@ -327,6 +319,10 @@ function start(state) {
   createGame(S, S.players.map((_, i) => agent(i)), hooks)().then(() => { if (mine === session) { flash = null; pin = null; broadcast(); render(); results(); } })
     .catch(e => { console.error(e); if (mine === session) modal(`<h2>The game hit a problem</h2><p>${esc(e.message)}. Your last turn is saved, so you can go home and resume.</p><button class="btn main" id="again">Go home</button>`); });
 }
+// One person per device. Older saves can hold several, so the computer takes over all but the first.
+function oneHere(s) {
+  for (const p of s.players.filter(isLocal).slice(1)) { p.bot = true; p.level = 'medium'; s.log.push(`The computer now plays for ${p.name}.`); }
+}
 function home() {
   session++; net?.close(); net = null; guest?.close(); guest = null; notice = ''; lobby = null;
   if (location.search) history.replaceState(null, '', location.pathname);
@@ -365,7 +361,7 @@ function renderLobby() {
     <p>Send this link. ${lobby.returning ? 'Anyone who still has the game open rejoins by themselves.' : 'It works for as long as this page stays open.'}</p>
     <div class="invite"><input readonly aria-label="Invite link" value="${esc(link)}" id="link"><button class="btn" id="copy">Copy link</button></div>
     ${local ? '<p><small>You are on localhost, so this link only opens on this computer. It will work anywhere once the game is on the web.</small></p>' : ''}
-    <ul class="seats">${lobby.S.players.map((p, i) => `<li>${p.remote && !lobby.returning && !net.here(i) ? `Player ${i + 1}` : `<b>${esc(p.name)}</b>`}: ${p.bot ? 'computer' : !p.remote ? 'here with you' : net.here(i) ? 'connected' : `waiting ${canHandOver(i)}`}</li>`).join('')}</ul>
+    <ul class="seats">${lobby.S.players.map((p, i) => `<li>${p.remote && !lobby.returning && !net.here(i) ? `Player ${i + 1}` : `<b>${esc(p.name)}</b>`}: ${p.bot ? 'computer' : !p.remote ? 'you' : net.here(i) ? 'connected' : `waiting ${canHandOver(i)}`}</li>`).join('')}</ul>
     <p role="status">${{ connecting: 'Opening the room…', open: all ? 'Everyone is here.' : 'The room is open.', offline: 'Can’t reach the matchmaking service. Trying again…', failed: esc(lobby.why || '') }[lobby.status]}</p>
     <p><button class="btn main" id="begin" ${all ? '' : 'disabled'}>${lobby.returning ? 'Carry on' : 'Start game'}</button> <button class="btn" id="again">Cancel</button></p>`);
 }
@@ -424,12 +420,12 @@ function join(room, name) {
 function act(v) { const w = wait; wait = null; picked = null; renderPrompt(); w.resolve(v); }
 
 /* ---------- home screen ---------- */
-const KINDS = { human: 'A person here', online: 'A friend online', easy: 'Computer, easy', medium: 'Computer, medium', hard: 'Computer, hard', off: 'Nobody' };
+const KINDS = { human: 'You', online: 'A friend online', easy: 'Computer, easy', medium: 'Computer, medium', hard: 'Computer, hard', off: 'Nobody' };
 let seats = [{ name: 'You', kind: 'human' }, { name: 'Marnie', kind: 'medium' }, { name: 'Pike', kind: 'off' }, { name: 'Wren', kind: 'off' }];
 function renderHome() {
   $('#resume').hidden = !store.get();
   $('#seats').innerHTML = seats.map((s, i) => `<div class="seat"><label>Player ${i + 1}<input maxlength="14" data-name="${i}" ${s.kind === 'online' ? 'disabled value="Chosen by friend"' : `value="${esc(s.name)}"`}></label>
-    <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i >= 2) && (v !== 'online' || i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
+    <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i >= 2) && (v !== 'online' || i) && (v !== 'human' || !i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
 }
 $('#seats').addEventListener('input', e => { const { name, kind } = e.target.dataset; if (name) seats[name].name = e.target.value; if (kind) { seats[kind].kind = e.target.value; renderHome(); $(`[data-kind="${kind}"]`).focus(); } });
 $('#setup').addEventListener('submit', e => {
@@ -468,7 +464,7 @@ document.addEventListener('click', e => {
     case 'begin': { const G = lobby.S; lobby = null; $('#modal').close(); return start(G); }
     case 'copy': navigator.clipboard?.writeText($('#link').value).then(() => { b.textContent = 'Copied'; }, () => $('#link').select()) ?? $('#link').select(); return;
     case 'learn': return learn();
-    case 'resume': { step = -1; const s = store.get(); if (s?.v !== 1) return renderHome(); return s.players.some(p => p.remote) ? openLobby(s) : start(s); }
+    case 'resume': { step = -1; const s = store.get(); if (s?.v !== 1) return renderHome(); oneHere(s); return s.players.some(p => p.remote) ? openLobby(s) : start(s); }
     case 'unpick': picked = null; return render();
     case 'next': step = stepNow().last ? -1 : step + 1; return render();
     case 'skip': step = -1; return render();

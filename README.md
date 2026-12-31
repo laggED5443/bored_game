@@ -1,6 +1,6 @@
 # Tideline
 
-A browser game about building a shoreline of creatures around a moving tide. Two to four players, any of them people or computer players. The computer plays at three levels.
+A browser game about building a shoreline of creatures around a moving tide. Two to four players: you, plus friends online or computer players. Each person plays on their own device. The computer plays at three levels.
 
 ## Run it
 
