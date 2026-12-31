@@ -25,6 +25,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `js/engine.js` | Rules. No DOM. Asks an "agent" for every choice |
 | `js/bot.js` | Easy, medium and hard computer agents |
 | `js/ui.js` | Rendering, input, running a game, online lobby |
+| `js/board.js` | How zones and settled creatures look. Used by the game and the rules card's example shore |
 | `js/motion.js` | Animations |
 | `js/online.js` | WebRTC host and guest, message checks, hiding secrets |
 | `js/history.js` | Stores finished games on the device. Shared by all games, knows none of them |

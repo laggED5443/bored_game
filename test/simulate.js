@@ -2,11 +2,17 @@
 import assert from 'node:assert/strict';
 import { CARDS, deckFor, FAMILIES, EFFECTS, effectOf, powerText, POOLS } from '../js/data.js';
 import { newGame, createGame, score, card, quote, goalPoints, places } from '../js/engine.js';
+import { EXAMPLE, rulesHTML } from '../js/rules.js';
 import { bot } from '../js/bot.js';
 import { hideFrom, checkState } from '../js/online.js';
 
 for (const c of CARDS) { assert(powerText(c.power), c.name); assert(EFFECTS[effectOf(c.power)], c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
 assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
+
+// The rules card's example shore must be one that could happen.
+assert.equal(new Set(EXAMPLE.flat().map(c => c.id)).size, EXAMPLE.flat().length);
+EXAMPLE.forEach((here, zone) => { assert(here.length <= POOLS); here.forEach(c => { assert(card(c)?.zones.includes(zone)); assert(c.young <= card(c).room); }); });
+assert(rulesHTML && !/undefined|NaN/.test(rulesHTML));
 
 const chaos = { // picks legal moves at random, to reach odd corners
   async turn(S, i) {

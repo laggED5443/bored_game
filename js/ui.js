@@ -8,6 +8,7 @@ import { current as signedIn, watch, remoteGames } from './account.js';
 import { initAccount, requireAccount, refresh as refreshAccount } from './account-ui.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
+import { timing, effect, creatureHTML, zoneHTML } from './board.js';
 import { tableHTML } from './table.js';
 import { shoreScene } from './shore-scene.js';
 import { rulesHTML } from './rules.js';
@@ -57,8 +58,6 @@ const allowed = a => step < 0 || !stepNow() || (stepNow().want ? stepNow().want(
 const myTurn = () => wait?.kind === 'turn';
 const choice = key => wait?.kind === 'ask' && wait.req.options.some(o => o.key === key);
 
-const timing = p => `<b class="timing on-${p.when}">${WHEN[p.when]}</b>`;
-const effect = p => `<b class="effect"><span class="sr">Effect: </span>${EFFECTS[effectOf(p)]}</b>`;
 function cardHTML(id, { tag = 'div', attrs = '', cls = '' } = {}) {
   const c = CARDS[id];
   return `<${tag} class="card ${cls}" ${attrs}>
@@ -80,13 +79,10 @@ function noteHTML() {
   const me = S.players[viewer], tip = '<span>Point at or tap a card to see it larger.</span>';
   return me.note === null ? tip : `<b>Your secret note:</b> ${NOTES[me.note].text} (now ${NOTES[me.note].score(me)}). ${tip}`;
 }
-function creatureHTML(c) {
-  const d = CARDS[c.id], key = 'c-' + c.id, on = look === viewer && choice(key), tag = on ? 'button' : 'div';
-  return `<${tag} data-at="c${c.id}" class="creature ${on ? 'can' : ''} ${flash === c.id ? 'flash' : ''}" ${on ? `data-key="${key}"` : `tabindex="0" role="group" aria-label="${d.name}"`} data-fid="c${c.id}">
-    <span class="pic">${art(d)}<b class="pts">${d.pts}</b>${effect(d.power)}</span>
-    <span class="body"><span class="name">${d.name}</span><span class="sr">${FAMILIES[d.fam]}.</span>
-    <span class="pow">${timing(d.power)} ${powerText(d.power)}</span>
-    <span class="brood" aria-label="${c.young} of ${d.room} young${c.shoal ? `, ${c.shoal} tucked` : ''}">${'<i class="full"></i>'.repeat(c.young)}${'<i></i>'.repeat(d.room - c.young)}${c.shoal ? `<em>${c.shoal} tucked</em>` : ''}</span></span></${tag}>`;
+function settledHTML(c) {
+  const key = 'c-' + c.id, on = look === viewer && choice(key);
+  return creatureHTML(c, { tag: on ? 'button' : 'div', cls: `${on ? 'can' : ''} ${flash === c.id ? 'flash' : ''}`,
+    attrs: `data-at="c${c.id}" data-fid="c${c.id}" ${on ? `data-key="${key}"` : `tabindex="0" role="group" aria-label="${CARDS[c.id].name}"`}` });
 }
 // The larger card that pops out beside a small card or a settled creature on hover, tap or keyboard focus.
 const foodList = o => Object.keys(FOODS).filter(k => o[k]).map(k => `<span class="fd">${foodIcon(k).repeat(o[k])} ${o[k]} ${FOODS[k]}</span>`).join('') || 'Free';
@@ -155,21 +151,16 @@ function render() {
   $('#tide').innerHTML = `<span>Tide</span><ol>${[0, 1, 2, 3, 4].map(n => `<li class="z${tideZone(S, n)}" ${n ? '' : 'aria-current="true"'}>${n ? '' : 'Now: '}${ZONES[tideZone(S, n)].name}</li>`).join('')}</ol>`;
   $('#water').style.setProperty('--level', tide);
 
-  $('#zones').innerHTML = ZONES.map((z, zi) => {
-    const here = p.shore[zi], y = z.yields[here.length] + (tide === zi ? 1 : 0);
+  $('#zones').innerHTML = ZONES.map((_, zi) => {
     const workable = mine && myTurn() && allowed({ do: 'work', zone: zi });
-    const unit = z.gain === 'cards' && y === 1 ? 'card' : z.gain;
     const q = mine && myTurn() && picked !== null ? quote(S, me, picked, zi) : null;
     const canPool = q?.ok && allowed({ do: 'settle', id: picked, zone: zi });
-    return `<section data-at="z${zi}" class="zone ${tide === zi ? 'tidal' : ''}" aria-label="${z.name}">
-      <div class="zhead"><h3>${z.name}</h3>
-        <button class="btn work" data-work="${zi}" data-fid="w${zi}" ${workable ? '' : 'disabled'}>${z.act}<small>${y} ${unit}${tide === zi ? ' with tide' : ''}</small></button>
-        ${choice('zone-' + zi) && mine ? `<button class="btn small" data-key="zone-${zi}">Move here</button>` : tide === zi ? '<span class="tag">Tide is here</span>' : !S.over && tideZone(S, 1) === zi ? '<span class="tag next">Tide next turn</span>' : ''}</div>
-      ${tide === zi && !S.over ? `<span class="flow">Tide ${tideZone(S, 1) > tide ? 'going out' : 'coming in'}</span>` : ''}
-      ${Array.from({ length: POOLS }, (_, n) => here[n] ? creatureHTML(here[n])
-        : n === here.length && canPool ? `<button class="pool can" data-pool="${zi}" data-fid="p${zi}">Settle here<small>${payText(q.pay)}</small></button>`
-        : `<div class="pool">${n === here.length && q && !q.ok ? 'Not enough food' : CROWDING[n] ? `${CROWDING[n]} extra food` : ''}${n === here.length && tide === zi && !(q && !q.ok) ? '<span class="less">Tide: 1 less food</span>' : ''}</div>`).join('')}
-    </section>`;
+    return zoneHTML(zi, p.shore[zi], {
+      tide, next: S.over ? null : tideZone(S, 1), attrs: `data-at="z${zi}"`, creature: settledHTML,
+      work: `data-work="${zi}" data-fid="w${zi}" ${workable ? '' : 'disabled'}`,
+      move: choice('zone-' + zi) && mine ? `<button class="btn small" data-key="zone-${zi}">Move here</button>` : '',
+      pool: () => canPool ? { html: `<button class="pool can" data-pool="${zi}" data-fid="p${zi}">Settle here<small>${payText(q.pay)}</small></button>` } : { poor: q && !q.ok },
+    });
   }).join('');
 
   const drawing = S.open.some(id => choice('open-' + id)) || choice('deck'), foraging = Object.keys(FOODS).some(k => choice('drift-' + k));
@@ -577,13 +568,13 @@ document.addEventListener('click', e => {
   }
 });
 // Reading a card: small cards in the tray, and creatures on the big board and the small shores.
-const READABLE = '#tray .card, .creature, .mcell.full', readable = e => e.target.closest?.(READABLE) ?? null;
+const READABLE = '#tray .card, .creature[data-at], .mcell.full', readable = e => e.target.closest?.(READABLE) ?? null;
 const focused = () => { const el = document.activeElement; return el?.matches('.card:focus-visible, .creature:focus-visible') ? el : null; };
 document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') peek(readable(e) ?? focused()); }); // scrolling to a focused creature also moves the page under the mouse
 document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') peek(null); });
 document.addEventListener('pointerup', e => { // a tap opens it, and the next tap closes it. Things being chosen act at once instead
   if (e.pointerType === 'mouse') return;
-  const el = e.target.closest?.('#tray .card:not([data-key]), .creature:not([data-key])');
+  const el = e.target.closest?.('#tray .card:not([data-key]), .creature[data-at]:not([data-key])');
   peek(el && el.dataset.at !== peeked ? el : null, true);
 });
 document.addEventListener('focusin', () => { if (focused()) peek(focused()); });
