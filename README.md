@@ -23,11 +23,11 @@ The host's browser holds every hand, so a determined host could look. Play with 
 
 ## Past games
 
-Finished games, with their final shores and scores, are kept in the browser that played them, up to the latest 300. "Past games" on the home screen opens or deletes them. Without an account they do not move between devices, and clearing browser data removes them.
+Finished games, with their final shores and scores, are kept in the player's account. "Past games" on the home screen opens or deletes the latest 300.
 
 ## Accounts
 
-Accounts are optional. People sign in with an email and password, and other players see their username. Finished games are then kept in the account and appear wherever that person signs in. Accounts use Firebase Authentication and Firestore, set in `js/config.js`.
+Playing needs a free account. People sign in with an email and password, and other players see their username. Finished games are kept in the account and appear wherever that person signs in. Accounts use Firebase Authentication and Firestore, set in `js/config.js`.
 
 To use your own Firebase project: turn on Email/Password sign-in, create a Firestore database, add your site to the authorized domains, and publish `firestore.rules` in the console. Publish the rules again whenever that file changes.
 

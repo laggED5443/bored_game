@@ -5,7 +5,7 @@ import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState
 import { gameHistory } from './history.js';
 import { accountHistory } from './sync.js';
 import { current as signedIn, watch, remoteGames } from './account.js';
-import { initAccount, refresh as refreshAccount } from './account-ui.js';
+import { initAccount, requireAccount, refresh as refreshAccount } from './account-ui.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
 import { rulesHTML } from './rules.js';
@@ -374,7 +374,7 @@ function home() {
   session++; net?.close(); net = null; guest?.close(); guest = null; notice = ''; lobby = null;
   if (location.search) history.replaceState(null, '', location.pathname);
   S = null; past = null; wait = null; thinking = null; step = -1; pin = null; resetMotion(); renderHome();
-  $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true;
+  $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true; requireAccount();
 }
 
 /* ---------- online: hosting ---------- */
@@ -555,18 +555,21 @@ function fillName(me) {
   if ($('#who').value === knownName) $('#who').value = name;
   knownName = name;
 }
-watch(me => { useAccount(me); fillName(me); renderHome(); });
+const invited = cleanRoom(new URLSearchParams(location.search).get('join'));
+const rejoin = () => { // back into a game this device had joined, once signed in
+  const name = invited && location.search && !S && !guest && signedIn()?.name && seatName.get(invited);
+  if (name) { $('#who').value = name; join(invited, name); }
+};
+watch(me => { useAccount(me); fillName(me); renderHome(); rejoin(); });
 useAccount(signedIn()); fillName(signedIn());
 initAccount({
-  extra: adoptHTML,
+  extra: adoptHTML, playing: () => !!(S || guest || lobby), invited: () => !!(invited && location.search),
   flush: async () => { await pastGames.sync?.(); return pastGames.waiting?.() ?? 0; },
   forget: () => { leaving?.clear(); leaving = null; renderHome(); },
 });
 addEventListener('online', () => pastGames.sync?.());
 renderHome();
-const invited = cleanRoom(new URLSearchParams(location.search).get('join'));
 if (invited) { $('#room').value = invited; $('#join h2').textContent = 'You’re invited to a game'; $('#who').focus(); }
-const knownAs = invited && seatName.get(invited);
-if (knownAs) { $('#who').value = knownAs; join(invited, knownAs); }
+rejoin();
 // Leaving the page by accident would end an online game for everyone.
 addEventListener('beforeunload', e => { if (net && S && !S.over) e.preventDefault(); });

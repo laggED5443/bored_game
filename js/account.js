@@ -1,5 +1,4 @@
 // Accounts for the whole site, on Firebase. No DOM, and nothing about any one game.
-// Firebase loads only once someone signs in or opens the account dialog, so other visitors never contact it.
 import { firebaseConfig, emulators } from './config.js';
 
 const KEY = 'bored-game-account', GAMES = ['tideline']; // every game with a history, so deleting an account finds them all

@@ -47,7 +47,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - **Animations compare the table before and after a redraw**, finding elements by `data-at`. Keep those attributes when changing markup, and respect reduced motion.
 - **Past games must keep opening.** Records hold a `checkState()` table plus the scores it ended with. If a change makes old tables fail that check, bump `v` in `record.js` and keep reading the old form.
 - **`firestore.rules` is the only thing protecting accounts.** The Firebase config is public. Test rule changes with the Firebase emulator, and publish them before pushing code that needs them: a push does not update them.
-- **Never require an account.** Firebase loads only after someone signs in or opens the account dialog. Games finished while signed out stay in the device list until the person adds them.
+- **Playing needs an account.** `requireAccount()` holds the home screen until someone signs in, but never interrupts a game in progress. This is a browser check only: hosts do not verify who joins. Someone already signed in can still play if Firebase is unreachable. Games finished before accounts were required stay in the device list until the person adds them.
 - Hard must not use hidden cards: `imagine()` deals them out afresh.
 - When rules change, update `rules.js` and `tutorial.js` too.
 
