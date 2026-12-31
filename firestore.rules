@@ -1,0 +1,33 @@
+rules_version = '2';
+// Paste into Firebase console > Firestore Database > Rules whenever this file changes, then press Publish.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function me(uid) { return request.auth != null && request.auth.uid == uid; }
+    function user(uid) { return /databases/$(db)/documents/users/$(uid); }
+    function handle(name) { return /databases/$(db)/documents/usernames/$(name.lower()); }
+
+    // A username is two documents written together, so nobody can hold two or take someone else's.
+    match /users/{uid} {
+      allow get: if me(uid);
+      allow create: if me(uid) && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.matches('^[A-Za-z0-9_-]{2,14}$')
+        && !(request.resource.data.name.lower() in ['you', 'host', 'guest'])
+        && getAfter(handle(request.resource.data.name)).data.uid == uid;
+      allow delete: if me(uid) && !existsAfter(handle(resource.data.name));
+
+      // Finished games. record is JSON text, or null once deleted so other devices learn of it.
+      match /games/{game}/played/{id} {
+        allow read, delete: if me(uid);
+        allow create, update: if me(uid) && game.matches('^[a-z0-9-]{1,30}$') && id.size() <= 64
+          && request.resource.data.keys().hasOnly(['record', 'saved']) && request.resource.data.saved == request.time
+          && (request.resource.data.record == null || request.resource.data.record is string && request.resource.data.record.size() <= 20000);
+      }
+    }
+    match /usernames/{name} {
+      allow get: if true; // to say a name is taken. Holds no email
+      allow create: if me(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid'])
+        && getAfter(user(request.auth.uid)).data.name.lower() == name;
+      allow delete: if me(resource.data.uid) && !existsAfter(user(request.auth.uid));
+    }
+  }
+}

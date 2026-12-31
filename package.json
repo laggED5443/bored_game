@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8080 --bind 127.0.0.1",
-    "test": "node test/simulate.js && node test/history.js && node test/levels.js"
+    "test": "node test/simulate.js && node test/history.js && node test/sync.js && node test/levels.js"
   }
 }

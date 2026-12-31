@@ -3,6 +3,9 @@ import { newGame, createGame, quote, legal, tideZone, current, totalFood, owner,
 import { botFor } from './bot.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkRequest, checkMoon } from './online.js';
 import { gameHistory } from './history.js';
+import { accountHistory } from './sync.js';
+import { current as signedIn, watch, remoteGames } from './account.js';
+import { initAccount, refresh as refreshAccount } from './account-ui.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
 import { rulesHTML } from './rules.js';
@@ -39,7 +42,9 @@ let net = null, lobby = null;    // set while hosting an online game
 let guest = null, notice = '';   // set while playing in someone else's
 let past = null;      // the history record being looked at, if any
 let kept = null;      // whether the game that just ended was stored
-const pastGames = gameHistory('tideline');
+const deviceGames = gameHistory('tideline'); // finished without an account
+let pastGames = deviceGames;                 // or the account's own list, while signed in
+let leaving = null;                          // the account list last switched away from
 
 /* ---------- drawing ---------- */
 const costIcons = c => [...c.cost].map(foodIcon).join('');
@@ -253,17 +258,29 @@ function results() {
     <table><thead><tr><td></td>${s.map(x => `<th scope="col">${esc(x.p.name)}</th>`).join('')}</tr></thead><tbody>
     ${[['Creatures', 'creatures'], ['Young', 'young'], ['Tucked cards', 'tucked'], ['Moon goals', 'goals'], ['Secret note', 'note'], ['Total', 'total']].map(([l, k]) => `<tr class="${k}"><th scope="row">${l}</th>${s.map(x => `<td>${x[k]}</td>`).join('')}</tr>`).join('')}</tbody></table>
     <p>${s.map(x => `${esc(x.p.name)}: ${NOTES[x.p.note].name}`).join('. ')}.</p>
-    ${past ? '' : `<p><small>${kept ? 'Saved to Past games on this device.' : 'This browser would not store the game, so it is not in Past games.'}</small></p>`}
+    ${past ? '' : `<p><small>${kept ? signedIn() ? 'Saved to your past games.' : 'Saved to Past games on this device.' : 'This browser would not store the game, so it is not in Past games.'}</small></p>`}
     <p>${past ? '<button class="btn main" id="topast">Back to past games</button>' : '<button class="btn main" id="again">New game</button>'} <button class="btn" data-close>Look at the shores</button></p>`, { closable: true });
 }
 
 /* ---------- past games ---------- */
 const when = at => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const keep = () => { try { kept = pastGames.add(toRecord(S, viewer)); } catch (e) { console.error(e); kept = false; } };
+const hasPast = () => pastGames.list().length + deviceGames.list().length > 0;
+// Offers games finished while signed out to the account. Never automatic: they may be someone else's.
+const adoptHTML = () => { const n = signedIn() ? deviceGames.list().length : 0; return n ? `<p class="adopt">${plural(n, 'game')} on this device ${n === 1 ? 'is' : 'are'} not in your account. <button type="button" class="btn small" data-adopt>Add to my account</button></p>` : ''; };
+function useAccount(me) {
+  if ((pastGames.uid ?? null) === (me?.uid ?? null)) return;
+  if (pastGames.uid) leaving = pastGames;
+  pastGames = me ? accountHistory('tideline', me.uid, remoteGames('tideline', me.uid), () => {
+    $('#past').hidden = !hasPast(); if ($('#modal').open && $('#modal .pastbox') && !$('#modal .sure')) showPast();
+  }) : deviceGames;
+  if (me) pastGames.sync();
+}
 function showPast(problem = '') {
-  const all = pastGames.list();
-  modal(`<h2>Past games</h2>${problem ? `<p role="alert"><b>${problem}</b></p>` : ''}
-    ${all.length ? `<p>Kept on this device only. Clearing your browser data removes them.</p><ul class="pastlist">${all.map(r => {
+  const all = pastGames.list(), waiting = pastGames.waiting?.() ?? 0;
+  modal(`<h2 class="pastbox">Past games</h2>${problem ? `<p role="alert"><b>${problem}</b></p>` : ''}
+    ${adoptHTML()}
+    ${all.length ? `<p>${!signedIn() ? 'Kept on this device only. Clearing your browser data removes them.' : `Kept in your account, so you can see them wherever you sign in.${waiting ? ` ${plural(waiting, 'change')} still to upload.` : ''}`}</p><ul class="pastlist">${all.map(r => {
       const won = r.players.filter(p => p.won), mine = r.players[r.you].won, date = esc(when(r.at));
       return `<li><div><b>${won.length > 1 && mine ? 'You tied' : mine ? 'You won' : `${esc(won.map(p => p.name).join(' and '))} won`}</b> <small>${date}</small>
         <span>${r.players.map(p => `${esc(p.name)}${p.kind === 'you' && p.name !== 'You' ? ' (you)' : ''} <b>${p.score}</b>`).join(', ')}</span></div>
@@ -453,7 +470,7 @@ function act(v) { const w = wait; wait = null; picked = null; renderPrompt(); w.
 const KINDS = { human: 'You', online: 'A friend online', easy: 'Computer, easy', medium: 'Computer, medium', hard: 'Computer, hard', off: 'Nobody' };
 let seats = [{ name: 'You', kind: 'human' }, { name: 'Marnie', kind: 'medium' }, { name: 'Pike', kind: 'off' }, { name: 'Wren', kind: 'off' }];
 function renderHome() {
-  $('#resume').hidden = !store.get(); $('#past').hidden = !pastGames.list().length;
+  $('#resume').hidden = !store.get(); $('#past').hidden = !hasPast();
   $('#seats').innerHTML = seats.map((s, i) => `<div class="seat"><label>Player ${i + 1}<input maxlength="14" data-name="${i}" ${s.kind === 'online' ? 'disabled value="Chosen by friend"' : `value="${esc(s.name)}"`}></label>
     <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i >= 2) && (v !== 'online' || i) && (v !== 'human' || !i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
 }
@@ -490,9 +507,14 @@ document.addEventListener('click', e => {
     if ('pool' in d) { const a = { do: 'settle', id: picked, zone: +d.pool }; if (allowed(a)) act(a); return; }
   }
   if ('past' in d) return review(d.past);
+  if ('adopt' in d) {
+    b.disabled = true; b.textContent = 'Adding…'; const inAccount = !!b.closest('#account');
+    pastGames.adopt(deviceGames).then(() => inAccount ? refreshAccount('Your games are in your account.') : showPast(), e => { console.warn(e); b.disabled = false; b.textContent = 'Couldn’t add them. Try again'; });
+    return;
+  }
   if ('forget' in d) { // asks once more on the same button
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete for good'; b.ariaLabel = null; return; }
-    const ok = pastGames.remove(d.forget); showPast(ok ? '' : 'This browser would not delete that game.'); $('#modal .pastlist button, #modal [data-close]')?.focus(); $('#past').hidden = !pastGames.list().length; return;
+    const ok = pastGames.remove(d.forget); showPast(ok ? '' : 'This browser would not delete that game.'); $('#modal .pastlist button, #modal [data-close]')?.focus(); $('#past').hidden = !hasPast(); return;
   }
   if ('handover' in d) return handOver(+d.handover);
   switch (b.id) {
@@ -503,7 +525,7 @@ document.addEventListener('click', e => {
     case 'unpick': picked = null; return render();
     case 'next': step = stepNow().last ? -1 : step + 1; return render();
     case 'skip': step = -1; return render();
-    case 'past': return showPast();
+    case 'past': showPast(); if (signedIn()) pastGames.sync(); return;
     case 'quit': case 'topast': { const back = past; home(); if (back) showPast(); return; }
     case 'again': return home();
     case 'results': return results();
@@ -526,6 +548,21 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') peek(null); 
 document.addEventListener('scroll', placePeek, { capture: true, passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').offsetHeight + 'px')).observe($('#tray'));
 $('#rules').innerHTML = rulesHTML;
+let knownName = ''; // the username last filled into the forms
+function fillName(me) {
+  const name = me?.name ?? '';
+  if (seats[0].name === (knownName || 'You')) seats[0].name = name || 'You';
+  if ($('#who').value === knownName) $('#who').value = name;
+  knownName = name;
+}
+watch(me => { useAccount(me); fillName(me); renderHome(); });
+useAccount(signedIn()); fillName(signedIn());
+initAccount({
+  extra: adoptHTML,
+  flush: async () => { await pastGames.sync?.(); return pastGames.waiting?.() ?? 0; },
+  forget: () => { leaving?.clear(); leaving = null; renderHome(); },
+});
+addEventListener('online', () => pastGames.sync?.());
 renderHome();
 const invited = cleanRoom(new URLSearchParams(location.search).get('join'));
 if (invited) { $('#room').value = invited; $('#join h2').textContent = 'You’re invited to a game'; $('#who').focus(); }
