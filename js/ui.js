@@ -2,7 +2,7 @@ import { CARDS, ZONES, FOODS, FAMILIES, WHEN, EFFECTS, effectOf, GOALS, NOTES, C
 import { newGame, createGame, quote, legal, score, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
 import { botFor } from './bot.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkRequest, checkMoon } from './online.js';
-import { art, foodIcon } from './art.js';
+import { art, foodIcon, effectIcon, timingIcon } from './art.js';
 import { rulesHTML } from './rules.js';
 import { before, after, resetMotion } from './motion.js';
 import { STEPS, tutorialGame } from './tutorial.js';
@@ -17,7 +17,6 @@ let S = null, viewer = 0, session = 0;
 let active = 0;       // seat whose turn it is: the main board follows it
 let pin = null;       // seat this person chose to zoom in on instead
 let look = 0;         // seat on the main board, worked out from the two above
-let inspect = null;  // face-up card being read
 let showOpen = false; // small screens: face-up cards opened by hand
 let pulse = null;     // { i, zone } just worked, shown once
 let wait = null;      // { kind:'turn'|'ask', req, resolve }
@@ -49,20 +48,16 @@ function cardHTML(id, { tag = 'div', attrs = '', cls = '' } = {}) {
     <span class="pow">${timing(c.power)} ${powerText(c.power)}</span>
     <span class="fam">${FAMILIES[c.fam]}</span></${tag}>`;
 }
-// Small version for the tray. Its details show in the line above the cards.
+// Small version for the tray. Its details pop out as a larger card.
 function slimHTML(id, { cls = '', attrs = '' } = {}) {
   const c = CARDS[id];
-  return `<button class="card slim ${cls}" data-info="${id}" ${attrs}><span class="pic">${art(c)}<b class="pts" title="Points">${c.pts}</b></span>
+  return `<button class="card slim ${cls}" ${attrs}><span class="pic">${art(c)}<b class="pts" title="Points">${c.pts}</b></span>
     <span class="name">${c.name}</span><span class="cost"><span class="sr">Costs ${costWords(c)}.</span>${costIcons(c)}</span>
     <span class="homes" title="${c.zones.map(z => ZONES[z].name).join(' or ')}">${[0, 1, 2].map(z => `<i class="${c.zones.includes(z) ? 'z' + z : ''}"></i>`).join('')}</span></button>`;
 }
-function infoHTML(id) {
-  if (id === null) { // nothing being read: remind this person of their secret note
-    const me = S.players[viewer];
-    return me.note === null ? 'Pick a card to read it.' : `<b>Your secret note:</b> ${NOTES[me.note].text} (now ${NOTES[me.note].score(me)}). <span>Pick a card to read it.</span>`;
-  }
-  const c = CARDS[id];
-  return `<b>${c.name}</b> <span>${FAMILIES[c.fam]}. Lives in the ${c.zones.map(z => ZONES[z].name).join(' or ')}. Costs ${costWords(c)}. Room for ${c.room} young.</span> <span>${timing(c.power)} ${effect(c.power)} ${powerText(c.power)}</span>`;
+function noteHTML() {
+  const me = S.players[viewer], tip = '<span>Point at or tap a card to see it larger.</span>';
+  return me.note === null ? tip : `<b>Your secret note:</b> ${NOTES[me.note].text} (now ${NOTES[me.note].score(me)}). ${tip}`;
 }
 function creatureHTML(c) {
   const d = CARDS[c.id], key = 'c-' + c.id, on = look === viewer && choice(key), tag = on ? 'button' : 'div';
@@ -72,27 +67,51 @@ function creatureHTML(c) {
     <span class="pow">${timing(d.power)} ${powerText(d.power)}</span>
     <span class="brood" aria-label="${c.young} of ${d.room} young${c.shoal ? `, ${c.shoal} tucked` : ''}">${'<i class="full"></i>'.repeat(c.young)}${'<i></i>'.repeat(d.room - c.young)}${c.shoal ? `<em>${c.shoal} tucked</em>` : ''}</span></span></${tag}>`;
 }
-// Details of a settled creature, shown beside it on hover, tap or keyboard focus.
-let peeked = null; // data-at of the creature being read
-function peek(el) {
-  const box = $('#peek'), id = el && +el.dataset.at.match(/\d+$/)[0];
-  const c = el && S?.players.flatMap(p => p.shore.flat()).find(x => x.id === id);
-  peeked = c ? el.dataset.at : null; box.hidden = !c;
-  if (!c) return;
-  const d = CARDS[id];
-  box.innerHTML = `<h3>${d.name}</h3><p class="ptype">${FAMILIES[d.fam]}</p>
-    <p>${timing(d.power)} ${effect(d.power)}</p><p>${powerText(d.power)}</p>
-    <dl><dt>Points</dt><dd>${d.pts}</dd><dt>Young</dt><dd>${c.young} of ${d.room}${c.young >= d.room ? ', full brood' : ''}</dd>
-    <dt>Tucked cards</dt><dd>${c.shoal}</dd><dt>Can live in</dt><dd>${d.zones.map(z => ZONES[z].name).join(', ')}</dd><dt>Cost</dt><dd>${costWords(d)}</dd></dl>`;
+// The larger card that pops out beside a small card or a settled creature on hover, tap or keyboard focus.
+const foodList = o => Object.keys(FOODS).filter(k => o[k]).map(k => `<span class="fd">${foodIcon(k).repeat(o[k])} ${o[k]} ${FOODS[k]}</span>`).join('') || 'Free';
+function settleHTML(id) { // what it would cost this person in each of its zones, as things stand
+  const me = S.players[viewer];
+  return `<div class="now"><h4>To settle it now</h4><ul>${CARDS[id].zones.map(z => {
+    const q = quote(S, me, id, z), extra = CROWDING[me.shore[z].length];
+    const why = q ? [tideZone(S) === z && 'tide: 1 less', extra && `crowded: ${extra} extra`].filter(Boolean).join(', ') : '';
+    return `<li><span class="zn z${z}">${ZONES[z].name}</span><b>${!q ? 'Zone is full' : q.ok ? foodList(q.pay) : 'Not enough food'}</b>${why ? `<small>${why}</small>` : ''}</li>`;
+  }).join('')}</ul></div>`;
+}
+function bigHTML(id, on) { // on: the settled creature, if it is one
+  const c = CARDS[id], p = c.power, count = [...c.cost].reduce((o, k) => ({ ...o, [k]: (o[k] ?? 0) + 1 }), {}), young = on?.young ?? 0;
+  return `<div class="bigpic">${art(c)}<b class="bigpts">${c.pts}<small>${c.pts === 1 ? 'point' : 'points'}</small></b><span class="fx">${effectIcon(effectOf(p))}<span class="sr">Effect: </span>${EFFECTS[effectOf(p)]}</span></div>
+    <div class="facts"><div><h3>${c.name}</h3><p class="ptype">${FAMILIES[c.fam]}</p></div>
+    <div class="power on-${p.when}"><b>${timingIcon(p.when)}${WHEN[p.when]}</b>${powerText(p)}</div>
+    <dl><dt>Cost</dt><dd>${foodList(count)}</dd><dt>Lives in</dt><dd>${c.zones.map(z => `<span class="zn z${z}">${ZONES[z].name}</span>`).join('')}</dd>
+    <dt>Young</dt><dd><span class="dots">${'<i class="full"></i>'.repeat(young)}${'<i></i>'.repeat(c.room - young)}</span>${on ? `${young} of ${c.room}${young >= c.room ? ', full brood' : ''}` : `room for ${c.room}`}</dd>
+    ${on ? `<dt>Tucked</dt><dd>${plural(on.shoal, 'card')}</dd>` : ''}</dl>${on || S.over ? '' : settleHTML(id)}</div>`;
+}
+let peeked = null; // data-at of the card or creature being read
+function peek(el, held = false) { // held: opened by touch, so a tap on the pop-out closes it instead of reaching what it covers
+  const box = $('#peek'), id = el && S ? +el.dataset.at.match(/\d+$/)[0] : null, small = !!el?.matches('.card');
+  const on = id === null || small ? null : S.players.flatMap(p => p.shore.flat()).find(x => x.id === id);
+  document.querySelector('[aria-describedby="peek"]')?.removeAttribute('aria-describedby');
+  peeked = id !== null && (small || on) ? el.dataset.at : null; box.hidden = !peeked;
+  if (!peeked) return;
+  el.setAttribute('aria-describedby', 'peek');
+  box.classList.toggle('held', held);
+  box.innerHTML = bigHTML(id, on);
   placePeek();
 }
 const peekSpot = () => peeked && document.querySelector(`[data-at="${peeked}"]`);
 function placePeek() {
   const el = peekSpot(); if (!el) return;
-  const box = $('#peek'), r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight;
-  const top = r.top - h - 8 >= 4 ? r.top - h - 8 : r.bottom + 8;
-  box.style.left = Math.max(8, Math.min(r.left + r.width / 2 - w / 2, innerWidth - w - 8)) + 'px';
-  box.style.top = Math.max(4, Math.min(top, innerHeight - h - 4)) + 'px';
+  const box = $('#peek'), r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, gap = 8;
+  let x = r.left + r.width / 2 - w / 2, y;
+  if (el.matches('.card')) y = $('#tray').getBoundingClientRect().top - h - gap; // clear of the tray, so the secret note stays readable
+  else if (r.top - h - gap >= 4) y = r.top - h - gap;
+  else if (r.bottom + h + gap <= innerHeight - 4) y = r.bottom + gap;
+  else { // no room above or below: go beside it
+    y = r.top + r.height / 2 - h / 2;
+    if (r.right + gap + w <= innerWidth - gap) x = r.right + gap; else if (r.left - gap - w >= gap) x = r.left - gap - w; else y = r.bottom + gap;
+  }
+  box.style.left = Math.max(gap, Math.min(x, innerWidth - w - gap)) + 'px';
+  box.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
 }
 const setActive = i => { active = i; if (i === viewer) pin = null; };
 function render() {
@@ -132,13 +151,12 @@ function render() {
 
   const drawing = S.open.some(id => choice('open-' + id)) || choice('deck'), foraging = Object.keys(FOODS).some(k => choice('drift-' + k));
   $('#tray').className = `${drawing ? 'drawing' : ''} ${showOpen ? 'showopen' : ''}`;
-  if (inspect !== null && !S.open.includes(inspect)) inspect = null;
-  $('#cardinfo').innerHTML = infoHTML(picked ?? inspect);
+  $('#cardinfo').innerHTML = noteHTML();
   $('#strand').innerHTML = `<h3>Driftline</h3><div class="slots" data-at="drift">${S.drift.map(k => choice('drift-' + k) ? `<button data-at="drift-${k}" class="tok can" data-key="drift-${k}" aria-label="Take ${FOODS[k]}">${foodIcon(k)}</button>` : `<span data-at="drift-${k}" class="tok" title="${FOODS[k]}">${foodIcon(k)}</span>`).join('')}${'<span class="gap"></span>'.repeat(Math.max(0, 6 - S.drift.length))}</div>
     <span class="says">${foraging ? '<b>Take your food here.</b>' : 'Forage takes food from here.'} ${S.drift.length} of 6 left.</span>`;
   $('#strand').classList.toggle('foraging', foraging);
   $('#market').innerHTML = `<div class="open"><h3>${drawing ? 'Take a card' : 'Face-up cards'}</h3><div class="row">${S.open.map(id => choice('open-' + id) ? cardHTML(id, { tag: 'button', cls: 'can', attrs: `data-at="o${id}" data-key="open-${id}"` })
-      : slimHTML(id, { cls: inspect === id ? 'read' : '', attrs: `data-at="o${id}" data-inspect="${id}" data-fid="o${id}" aria-pressed="${inspect === id}"` })).join('')}
+      : slimHTML(id, { attrs: `data-at="o${id}" data-fid="o${id}"` })).join('')}
     ${choice('deck') ? `<button data-at="deck" class="deck can" data-key="deck">Deck<small>${S.deck.length} left</small></button>` : `<div data-at="deck" class="deck">Deck<small>${S.deck.length} left</small></div>`}</div></div>`;
 
   const scrolled = $('#hand .row')?.scrollLeft || 0;
@@ -158,7 +176,7 @@ function render() {
   $('#log').innerHTML = `<h3>What happened</h3><ul>${S.log.slice(-9).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
   renderPrompt(); renderCoach();
   after(S, at, { look, viewer, flash, pulse }); pulse = null;
-  if (peeked) peek(peekSpot());
+  if (peeked) peek(peekSpot(), $('#peek').classList.contains('held'));
   if (focus) document.querySelector(`[data-fid="${focus}"]`)?.focus({ preventScroll: true });
 }
 const ORD = ['1st', '2nd', '3rd'];
@@ -426,12 +444,10 @@ document.addEventListener('click', e => {
   if ('look' in d) { const i = +d.look; pin = i === (wait || S.over ? viewer : active) ? null : i; render(); return; }
   if ('follow' in d) { pin = null; render(); return; }
   if ('key' in d && wait?.kind === 'ask') return act(d.key || null);
-  if ('inspect' in d) { inspect = inspect === +d.inspect ? null : +d.inspect; picked = null; render(); return; }
   if (b.id === 'toggleopen') { showOpen = !showOpen; render(); return; }
-  if ('card' in d && !myTurn()) { $('#cardinfo').innerHTML = infoHTML(+d.card); return; } // readable at any time
   if (myTurn()) {
     if ('work' in d) { const a = { do: 'work', zone: +d.work }; if (allowed(a)) act(a); return; }
-    if ('card' in d) { picked = picked === +d.card ? null : +d.card; inspect = null; pin = null; render(); $('.pool.can')?.scrollIntoView({ block: 'nearest', behavior: quick ? 'auto' : 'smooth' }); return; }
+    if ('card' in d) { picked = picked === +d.card ? null : +d.card; pin = null; render(); $('.pool.can')?.scrollIntoView({ block: 'nearest', behavior: quick ? 'auto' : 'smooth' }); return; }
     if ('pool' in d) { const a = { do: 'settle', id: picked, zone: +d.pool }; if (allowed(a)) act(a); return; }
   }
   if ('handover' in d) return handOver(+d.handover);
@@ -448,18 +464,18 @@ document.addEventListener('click', e => {
     case 'print': return window.print();
   }
 });
-// Pointing at or tabbing to a small card reads it out above the tray.
-const readCard = e => { const c = e.target.closest?.('[data-info]'); if (S && $('#cardinfo')) $('#cardinfo').innerHTML = infoHTML(c ? +c.dataset.info : picked ?? inspect); };
-$('#tray').addEventListener('pointerover', e => { if (e.pointerType === 'mouse') readCard(e); });
-$('#tray').addEventListener('pointerleave', () => { if (S) $('#cardinfo').innerHTML = infoHTML(picked ?? inspect); });
-$('#tray').addEventListener('focusin', readCard);
-// Settled creatures, on the big board and the small shores.
-const settled = e => e.target.closest?.('.creature, .mcell.full') ?? null;
-document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') peek(settled(e) ?? document.querySelector('.creature:focus-visible')); }); // scrolling to a focused creature also moves the page under the mouse
+// Reading a card: small cards in the tray, and creatures on the big board and the small shores.
+const READABLE = '#tray .card, .creature, .mcell.full', readable = e => e.target.closest?.(READABLE) ?? null;
+const focused = () => { const el = document.activeElement; return el?.matches('.card:focus-visible, .creature:focus-visible') ? el : null; };
+document.addEventListener('pointerover', e => { if (e.pointerType === 'mouse') peek(readable(e) ?? focused()); }); // scrolling to a focused creature also moves the page under the mouse
 document.documentElement.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') peek(null); });
-document.addEventListener('pointerup', e => { if (e.pointerType !== 'mouse') peek(e.target.closest?.('.creature:not([data-key])') ?? null); });
-document.addEventListener('focusin', e => { if (e.target.matches('.creature:focus-visible')) peek(e.target); });
-document.addEventListener('focusout', e => { if (e.target.matches('.creature')) peek(null); });
+document.addEventListener('pointerup', e => { // a tap opens it, and the next tap closes it. Things being chosen act at once instead
+  if (e.pointerType === 'mouse') return;
+  const el = e.target.closest?.('#tray .card:not([data-key]), .creature:not([data-key])');
+  peek(el && el.dataset.at !== peeked ? el : null, true);
+});
+document.addEventListener('focusin', () => { if (focused()) peek(focused()); });
+document.addEventListener('focusout', e => { if (e.target.matches('.card, .creature') && !$('#peek').classList.contains('held')) peek(null); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') peek(null); });
 document.addEventListener('scroll', placePeek, { capture: true, passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').offsetHeight + 'px')).observe($('#tray'));

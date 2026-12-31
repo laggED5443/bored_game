@@ -35,3 +35,20 @@ const foodPath = {
   s: '<path d="M1 8l4 3.500q7 4 10-3.500-3-7.500-10-3.500z" fill="#d6336c"/><path d="M11 4v8" stroke="#fff" stroke-width="1.300"/>',
 };
 export const foodIcon = k => `<svg class="food" viewBox="0 0 16 16" aria-hidden="true">${foodPath[k]}</svg>`;
+
+// Icons for what a power gives and when it runs.
+const icon = d => `<svg class="ic" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const effectPath = {
+  food: '<g stroke="none"><circle cx="10" cy="5.5" r="4" fill="#f0c43c"/><circle cx="5.5" cy="13.5" r="4" fill="#4f9a3a"/><circle cx="14.5" cy="13.5" r="4" fill="#d6336c"/></g>',
+  young: '<g stroke="#c2255c"><circle cx="6" cy="13" r="3.5" fill="#c2255c"/><circle cx="14" cy="13" r="3.5"/><circle cx="10" cy="6" r="3.5" fill="#c2255c"/></g>',
+  cards: '<rect x="3" y="5" width="9" height="12" rx="2"/><path d="M8 2.5h7a2 2 0 0 1 2 2V14"/>',
+  tuck: '<rect x="3" y="2.5" width="14" height="8" rx="2" fill="currentColor"/><path d="M5.5 14v1.5a2 2 0 0 0 2 2h5a2 2 0 0 0 2-2V14"/>',
+  move: '<path d="M10 2v16M6.5 5.5L10 2l3.5 3.5M6.5 14.5L10 18l3.5-3.5"/>',
+};
+const timingPath = {
+  arrive: '<path d="M10 2v10M6 8.5l4 4 4-4M3 17h14"/>',
+  work: '<path d="M16 10a6 6 0 1 1-2-4.5M14.5 2v4h-4"/>',
+  tide: '<path d="M2 8q4-5 8 0t8 0M2 14q4-5 8 0t8 0"/>',
+};
+export const effectIcon = k => icon(effectPath[k]);
+export const timingIcon = k => icon(timingPath[k]);
