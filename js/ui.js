@@ -121,6 +121,8 @@ function placePeek() {
   box.style.left = Math.max(gap, Math.min(x, innerWidth - w - gap)) + 'px';
   box.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
 }
+// An empty deck refills from the missed hunts, so say when a draw is still possible.
+const deckLeft = () => S.deck.length ? `${S.deck.length} left` : S.discard.length ? `0 left, plus ${plural(S.discard.length, 'discard')}` : 'Empty';
 const setActive = i => { active = i; if (i === viewer) pin = null; };
 function render() {
   if (!S) return;
@@ -165,7 +167,7 @@ function render() {
   $('#strand').classList.toggle('foraging', foraging);
   $('#market').innerHTML = `<div class="open"><h3>${drawing ? 'Take a card' : 'Face-up cards'}</h3><div class="row">${S.open.map(id => choice('open-' + id) ? cardHTML(id, { tag: 'button', cls: 'can', attrs: `data-at="o${id}" data-key="open-${id}"` })
       : slimHTML(id, { attrs: `data-at="o${id}" data-fid="o${id}"` })).join('')}
-    ${choice('deck') ? `<button data-at="deck" class="deck can" data-key="deck">Deck<small>${S.deck.length} left</small></button>` : `<div data-at="deck" class="deck">Deck<small>${S.deck.length} left</small></div>`}</div></div>`;
+    ${choice('deck') ? `<button data-at="deck" class="deck can" data-key="deck">Deck<small>${deckLeft()}</small></button>` : `<div data-at="deck" class="deck">Deck<small>${deckLeft()}</small></div>`}</div></div>`;
 
   const scrolled = $('#hand .row')?.scrollLeft || 0;
   $('#hand').innerHTML = `<div class="handbar"><h3>${esc(owner(me.name))} hand, ${me.hand.length}</h3><span class="store" data-at="store">${Object.keys(FOODS).map(k => `<span data-at="store-${k}" title="${FOODS[k]}">${foodIcon(k)} ${me.food[k]} <span class="fw">${FOODS[k]}</span></span>`).join('')}</span><button class="btn small" id="toggleopen" aria-expanded="${showOpen}">${showOpen ? 'Hide' : 'See'} face-up cards</button></div>
@@ -179,7 +181,7 @@ function render() {
 
   $('#boardname').innerHTML = `<h2 class="seat${look}">${esc(owner(p.name))} shore</h2>${mine ? '' : `<span class="store">${Object.keys(FOODS).map(k => `<span title="${FOODS[k]}">${foodIcon(k)} ${p.food[k]}</span>`).join('')}</span><span>${plural(p.hand.length, 'card')} in hand</span>`}
     ${pin === null ? '' : `<button class="btn small" data-follow>${wait || S.over ? 'Back to my shore' : 'Follow the turn'}</button>`}`;
-  $('#players').innerHTML = `<h3>Everyone’s shore</h3><div class="minis">${S.players.map(miniHTML).join('')}</div>`;
+  $('#players').innerHTML = `<h3>Everyone’s shore</h3><div class="minis n${S.players.length}">${S.players.map(miniHTML).join('')}</div>`;
   $('#goals').innerHTML = `<h3>Moon goals</h3><ol>${S.goals.map((g, m) => `<li class="${m === S.moon ? 'on' : m < S.moon ? 'past' : ''}"><span>Moon ${m + 1}${m < S.moon ? ', finished' : m === S.moon ? ', now' : ''}</span><b>${GOALS[g].name}</b>${m < S.moon ? standings(m) : `<small>${goalPrize(m)[0]} points for most, ${goalPrize(m)[1]} for second</small>`}</li>`).join('')}</ol>`;
   $('#log').innerHTML = `<h3>What happened</h3><ul>${S.log.slice(-9).reverse().map(l => `<li>${esc(l)}</li>`).join('')}</ul>`;
   renderPrompt(); renderCoach();
@@ -187,7 +189,7 @@ function render() {
   if (peeked) peek(peekSpot(), $('#peek').classList.contains('held'));
   if (focus) document.querySelector(`[data-fid="${focus}"]`)?.focus({ preventScroll: true });
 }
-const ORD = ['1st', '2nd', '3rd'];
+const ORD = ['1st', '2nd', '3rd', '4th'];
 // How a finished moon was placed. Games saved before counts were kept only know the points.
 function placing(m) {
   const n = S.tally?.[m], pts = S.players.map(q => q.goals[m] ?? 0), pl = n ? places(n) : places(pts);
@@ -423,11 +425,11 @@ function act(v) { const w = wait; wait = null; picked = null; renderPrompt(); w.
 
 /* ---------- home screen ---------- */
 const KINDS = { human: 'A person here', online: 'A friend online', easy: 'Computer, easy', medium: 'Computer, medium', hard: 'Computer, hard', off: 'Nobody' };
-let seats = [{ name: 'You', kind: 'human' }, { name: 'Marnie', kind: 'medium' }, { name: 'Pike', kind: 'off' }];
+let seats = [{ name: 'You', kind: 'human' }, { name: 'Marnie', kind: 'medium' }, { name: 'Pike', kind: 'off' }, { name: 'Wren', kind: 'off' }];
 function renderHome() {
   $('#resume').hidden = !store.get();
   $('#seats').innerHTML = seats.map((s, i) => `<div class="seat"><label>Player ${i + 1}<input maxlength="14" data-name="${i}" ${s.kind === 'online' ? 'disabled value="Chosen by friend"' : `value="${esc(s.name)}"`}></label>
-    <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i === 2) && (v !== 'online' || i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
+    <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i >= 2) && (v !== 'online' || i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
 }
 $('#seats').addEventListener('input', e => { const { name, kind } = e.target.dataset; if (name) seats[name].name = e.target.value; if (kind) { seats[kind].kind = e.target.value; renderHome(); $(`[data-kind="${kind}"]`).focus(); } });
 $('#setup').addEventListener('submit', e => {

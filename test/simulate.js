@@ -1,8 +1,9 @@
 // Plays whole games headlessly and checks the rules hold. Run with: npm test
 import assert from 'node:assert/strict';
-import { CARDS, FAMILIES, EFFECTS, effectOf, powerText, POOLS } from '../js/data.js';
+import { CARDS, deckFor, FAMILIES, EFFECTS, effectOf, powerText, POOLS } from '../js/data.js';
 import { newGame, createGame, score, card, quote, goalPoints, places } from '../js/engine.js';
 import { bot } from '../js/bot.js';
+import { hideFrom, checkState } from '../js/online.js';
 
 for (const c of CARDS) { assert(powerText(c.power), c.name); assert(EFFECTS[effectOf(c.power)], c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
 assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
@@ -19,7 +20,7 @@ function check(S) {
   const ids = [...S.deck, ...S.discard, ...S.open, ...S.players.flatMap(p => [...p.hand, ...p.shore.flat().map(c => c.id)])];
   assert.equal(new Set(ids).size, ids.length, 'a card is in two places');
   const tucked = S.players.reduce((n, p) => n + p.shore.flat().reduce((m, c) => m + c.shoal, 0), 0);
-  assert.equal(ids.length + tucked, CARDS.length, 'cards went missing');
+  assert.equal(ids.length + tucked, deckFor(S.players.length).length, 'cards went missing');
   for (const p of S.players) {
     assert(Object.values(p.food).every(n => n >= 0));
     for (const z of [0, 1, 2]) { assert(p.shore[z].length <= POOLS); for (const c of p.shore[z]) { assert(c.young <= card(c).room); assert(card(c).zones.includes(z)); } }
@@ -27,11 +28,15 @@ function check(S) {
 }
 const totals = [], parts = {}, seatWins = [0, 0]; let vsChaos = 0;
 for (let g = 0; g < 900; g++) {
-  const n = 2 + g % 2, mixed = g >= 600;
+  const n = 2 + g % 3, mixed = g >= 600;
   const S = newGame(Array.from({ length: n }, (_, i) => ({ name: 'P' + i, bot: true })), { seed: g });
   let turns = 0;
   await createGame(S, S.players.map((_, i) => mixed && i ? chaos : bot), { turnDone: () => { turns++; check(S); } })();
   assert.equal(turns, 24 * n);
+  if (g < 60) S.players.forEach((_, i) => { // what a guest receives must survive the checks unchanged
+    const sent = JSON.parse(JSON.stringify(hideFrom(S, i))), got = checkState(sent);
+    for (const k of ['players', 'tally', 'discard', 'deck']) for (const [j, x] of got[k].entries()) k === 'players' ? ['hand', 'shore', 'food', 'goals', 'note'].forEach(f => assert.deepEqual(x[f], sent.players[j][f])) : assert.deepEqual(x, sent[k][j]);
+  });
   const sc = S.players.map(score);
   if (mixed) vsChaos += sc.slice(1).every(s => s.total < sc[0].total);
   else { sc.forEach(s => { totals.push(s.total); for (const k in s) parts[k] = (parts[k] || 0) + s[k]; }); if (n === 2) { if (sc[0].total > sc[1].total) seatWins[0]++; if (sc[1].total > sc[0].total) seatWins[1]++; } }

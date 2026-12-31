@@ -1,6 +1,6 @@
 // Online play. The host's browser runs the game; friends connect straight to it.
 // Messages are plain JSON. Nothing that arrives is trusted: see checks on both sides.
-import { CARDS, FOODS, GOALS, NOTES } from './data.js';
+import { CARDS, FOODS, GOALS, NOTES, MAX_PLAYERS } from './data.js';
 import { peerOptions } from './config.js';
 
 const PREFIX = 'slack-water-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -126,24 +126,24 @@ const list = (a, max, f) => { if (!Array.isArray(a) || a.length > max) throw new
 const id = x => int(x, 0, CARDS.length - 1), str = (s, n) => String(s).slice(0, n);
 const food = k => { if (!Object.hasOwn(FOODS, k)) throw new Error('Bad message from host'); return k; };
 export function checkState(m) {
-  const n = m.players?.length; int(n, 2, 3);
+  const n = m.players?.length; int(n, 2, MAX_PLAYERS);
   const maybe = (x, hi) => x === null || x === undefined ? null : int(x, 0, hi);
   return {
     moon: int(m.moon, 0, 4), round: int(m.round, 0, 6), seat: int(m.seat, 0, n), tide: int(m.tide, 0, 99), over: !!m.over, ready: !!m.ready,
-    deck: Array(int(m.deck?.length, 0, 60)).fill(-1), discard: list(m.discard, 60, id), open: list(m.open, 3, id), drift: list(m.drift, 6, food),
-    goals: list(m.goals, 4, g => int(g, 0, GOALS.length - 1)), tally: list(m.tally ?? [], 4, c => { const a = list(c, 3, x => int(x, 0, 999)); int(a.length, n, n); return a; }), log: list(m.log, 12, l => str(l, 200)),
-    players: list(m.players, 3, p => ({
+    deck: Array(int(m.deck?.length, 0, CARDS.length)).fill(-1), discard: list(m.discard, CARDS.length, id), open: list(m.open, 3, id), drift: list(m.drift, 6, food),
+    goals: list(m.goals, 4, g => int(g, 0, GOALS.length - 1)), tally: list(m.tally ?? [], 4, c => { const a = list(c, n, x => int(x, 0, 999)); int(a.length, n, n); return a; }), log: list(m.log, 12, l => str(l, 200)),
+    players: list(m.players, n, p => ({
       name: str(p.name, 20), bot: !!p.bot, remote: !!p.remote, note: maybe(p.note, NOTES.length - 1),
       food: { p: int(p.food?.p, 0, 999), a: int(p.food?.a, 0, 999), s: int(p.food?.s, 0, 999) },
-      hand: list(p.hand, 60, c => int(c, -1, CARDS.length - 1)), goals: list(p.goals, 4, g => int(g, 0, 99)),
-      shore: list(p.shore, 3, z => list(z, 4, c => ({ id: id(c.id), young: int(c.young, 0, CARDS[id(c.id)].room), shoal: int(c.shoal, 0, 60) }))),
+      hand: list(p.hand, CARDS.length, c => int(c, -1, CARDS.length - 1)), goals: list(p.goals, 4, g => int(g, 0, 99)),
+      shore: list(p.shore, 3, z => list(z, 4, c => ({ id: id(c.id), young: int(c.young, 0, CARDS[id(c.id)].room), shoal: int(c.shoal, 0, CARDS.length) }))),
     })),
   };
 }
 export function checkRequest(r) {
   return {
     type: str(r.type, 10), prompt: str(r.prompt, 120), optional: !!r.optional,
-    options: list(r.options, 60, o => { const key = str(o.key, 20); if (!/^[a-z]+(-[a-z0-9]+)?$/.test(key)) throw new Error('Bad message from host'); return { key, label: str(o.label, 60), detail: o.detail ? str(o.detail, 120) : '' }; }),
+    options: list(r.options, CARDS.length, o => { const key = str(o.key, 20); if (!/^[a-z]+(-[a-z0-9]+)?$/.test(key)) throw new Error('Bad message from host'); return { key, label: str(o.label, 60), detail: o.detail ? str(o.detail, 120) : '' }; }),
   };
 }
 export function checkMoon(m, n) {

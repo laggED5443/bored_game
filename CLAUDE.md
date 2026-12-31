@@ -34,7 +34,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 ## Things to keep true
 
 - **Card text comes from the power spec** through `powerText()`. Never write card text by hand. A new power op needs a case in `powerText()`, an entry in `EFFECT_OF`, in `power()` in the engine, and in `WORTH` in the bot.
-- **Card ids are array positions** in `data.js`. Add cards at the end: reordering breaks saved games and the tutorial's fixed hands.
+- **Card ids are array positions** in `data.js`. Add cards at the end: reordering breaks saved games and the tutorial's fixed hands. A card's last column is the fewest players it is used with; `deckFor()` picks the deck, so do not assume every card is in play.
 - **Game state is plain JSON**, including the random number state. Saving, resuming, online sync and the hard bot all copy it. Use the engine's `rand(S)` for rules, not `Math.random()`.
 - **The host's browser runs online games.** Guests only receive states. Any new secret must be removed in `hideFrom()`, and any new state field a guest needs must be added to `checkState()`, or it is dropped.
 - **Do not trust network data.** Check guest moves with `legal()`, check host messages in `online.js`, and pass names and messages through `esc()` before putting them in HTML.

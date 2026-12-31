@@ -14,7 +14,7 @@ const w = (op, o = {}) => ({ when: 'work', op, n: 1, ...o });
 const t = (op, o = {}) => ({ when: 'tide', op, n: 1, ...o });
 const r = (op, o = {}) => ({ when: 'arrive', op, n: 1, ...o });
 
-// name, zones, cost, points, room for young, family, power, art, colour, second colour
+// name, zones, cost, points, room for young, family, power, art, colour, second colour, fewest players it is used with (2 if left out)
 const rows = [
   ['Shore crab', 'S', 's', 2, 3, 'crustacean', w('food', { k: 's' }), 'crab', '#5f8a4c', '#c8d977'],
   ['Hermit crab', 'SK', 'a', 1, 2, 'crustacean', w('wander'), 'hermit', '#d9653b', '#b98f6b'],
@@ -74,11 +74,53 @@ const rows = [
   ['Barrel jelly', 'D', 'ppp', 7, 2, 'soft', w('share', { k: 'p' }), 'jelly', '#a5cfd6', '#5a5fc0'],
   ["Dead man's fingers", 'KD', 'pp', 3, 5, 'soft', t('young', { where: 'zone' }), 'coral', '#f2dcc3', '#e09a6a'],
   ['Pink sea fan', 'D', 'ppa', 6, 4, 'soft', r('young', { n: 3, where: 'any' }), 'coral', '#e0568f', '#ffc3da'],
+
+  // Only in games of 3 or more.
+  ['Masked crab', 'SD', 's', 2, 3, 'crustacean', r('drift', { n: 2 }), 'crab', '#d9b48a', '#8c5a3a', 3],
+  ['Squat lobster', 'KD', 'sp', 4, 3, 'crustacean', t('hunt', { max: 3 }), 'shrimp', '#c8452f', '#4a78c2', 3],
+  ['Skeleton shrimp', 'K', 'a', 1, 4, 'crustacean', t('young', { where: 'self' }), 'shrimp', '#a8b06a', '#e6ebc0', 3],
+  ['Goose barnacle', 'S', 'pp', 3, 5, 'crustacean', w('drift'), 'barnacle', '#8d98a8', '#f0e2c0', 3],
+  ['Blue-rayed limpet', 'K', 'a', 2, 3, 'mollusc', w('food', { k: 'a' }), 'limpet', '#a8793f', '#3fa9e8', 3],
+  ['Common whelk', 'KD', 'ss', 5, 2, 'mollusc', t('shoalDeck'), 'snail', '#d9c7a0', '#8f8468', 3],
+  ['Common cockle', 'S', 'p', 1, 5, 'mollusc', t('food', { k: 'p' }), 'bivalve', '#ead9b0', '#b08a55', 3],
+  ['Sea lemon', 'SK', 'sa', 3, 4, 'mollusc', r('young', { n: 2, where: 'any' }), 'slug', '#e6c53c', '#a86f2a', 3],
+  ['Ballan wrasse', 'K', 'ssa', 6, 3, 'fish', w('hunt', { max: 3 }), 'fish', '#8a5a3c', '#d9b25f', 3],
+  ['Shanny', 'SK', 'a', 1, 4, 'fish', w('wander'), 'fish', '#6f7a5a', '#b9c49a', 3],
+  ['Red gurnard', 'D', 'sp', 5, 2, 'fish', w('food', { k: 's' }), 'fish', '#d8503a', '#f6b08c', 3],
+  ['Sea stickleback', 'SK', 'p', 2, 3, 'fish', w('young', { where: 'self' }), 'fish', '#8f9a3e', '#dfe39a', 3],
+  ['Common sunstar', 'KD', 'ssp', 6, 2, 'spiny', w('hunt', { max: 4 }), 'sunstar', '#e0553a', '#fbd08a', 3],
+  ['Black brittle star', 'K', 'p', 1, 4, 'spiny', w('share', { k: 'p' }), 'star', '#3b3f52', '#8fa3c7', 3],
+  ['Purple urchin', 'S', 'aa', 3, 4, 'spiny', t('food', { k: 'a' }), 'urchin', '#6a4a9b', '#c3addf', 3],
+  ['Sand star', 'D', 'sa', 4, 3, 'spiny', r('draw', { n: 2 }), 'star', '#d9b777', '#8a6335', 3],
+  ['Daisy anemone', 'SK', 'p', 2, 4, 'soft', w('trade', { k: 'p', gain: 'young' }), 'anemone', '#8a6f5a', '#e8d7b8', 3],
+  ['Blue jellyfish', 'KD', 'pp', 4, 3, 'soft', w('food', { k: 'p' }), 'jelly', '#3f6fd0', '#a9c4f5', 3],
+  ['Jewel anemone', 'D', 'sp', 4, 3, 'soft', w('young', { where: 'zone' }), 'anemone', '#3fb58a', '#f06fb0', 3],
+  ['Red sea fingers', 'K', 'pa', 3, 5, 'soft', t('young', { where: 'zone' }), 'coral', '#c23a3a', '#f7c9b5', 3],
+
+  // Only in games of 4.
+  ['Furrowed crab', 'S', 's', 2, 3, 'crustacean', w('hunt', { max: 2 }), 'crab', '#7a4a35', '#d9a36b', 4],
+  ['Langoustine', 'D', 'ssp', 6, 3, 'crustacean', t('draw'), 'shrimp', '#e8834f', '#ffe0c4', 4],
+  ['Snapping prawn', 'K', 'sa', 4, 3, 'crustacean', r('kin', { fam: 'crustacean' }), 'shrimp', '#8fae4a', '#e05a4a', 4],
+  ['Red hermit', 'KD', 'sp', 4, 3, 'crustacean', w('share', { k: 's' }), 'hermit', '#c9402f', '#a66fae', 4],
+  ['Grey topshell', 'S', 'a', 2, 3, 'mollusc', w('trade', { k: 'a', gain: 'cards' }), 'snail', '#9a98a8', '#5f5570', 4],
+  ['Queen scallop', 'D', 'pp', 4, 3, 'mollusc', r('kin', { fam: 'mollusc' }), 'bivalve', '#c65f6f', '#f8cfd0', 4],
+  ['Bobtail squid', 'KD', 'sp', 4, 3, 'mollusc', t('hunt', { max: 3 }), 'octopus', '#b5687a', '#f3d3a8', 4],
+  ['Violet sea slug', 'K', 's', 3, 2, 'mollusc', w('drift'), 'slug', '#8a5fd0', '#d9c8ff', 4],
+  ['Tompot blenny', 'SK', 's', 3, 2, 'fish', r('draw'), 'fish', '#a8552f', '#f0c27a', 4],
+  ['Leopard-spotted goby', 'K', 'sp', 4, 3, 'fish', r('kin', { fam: 'fish' }), 'fish', '#c9a27a', '#6a3f2a', 4],
+  ['Worm pipefish', 'S', 'p', 1, 4, 'fish', t('young', { where: 'self' }), 'eel', '#5f5a35', '#b5ae72', 4],
+  ['Anglerfish', 'D', 'sss', 7, 2, 'fish', w('shoalDeck'), 'fish', '#6a5a48', '#cbb894', 4],
+  ['Long-spined urchin', 'D', 'aa', 4, 3, 'spiny', w('young', { where: 'zone' }), 'urchin', '#b0503f', '#f0dccb', 4],
+  ['Purple sunstar', 'KD', 'ss', 5, 2, 'spiny', t('drift'), 'sunstar', '#8a3f8f', '#e6b3dc', 4],
+  ['Mauve stinger', 'D', 'ps', 5, 2, 'soft', w('hunt', { max: 3 }), 'jelly', '#b56fc0', '#7a3f95', 4],
+  ['Dahlia anemone', 'SK', 'ss', 4, 3, 'soft', t('food', { k: 's' }), 'anemone', '#e05a7a', '#f7c3d6', 4],
 ];
 export const CARDS = rows.map((x, id) => ({
   id, name: x[0], zones: [...x[1]].map(z => 'SKD'.indexOf(z)), cost: x[2], pts: x[3], room: x[4],
-  fam: x[5], power: x[6], art: x[7], c1: x[8], c2: x[9],
+  fam: x[5], power: x[6], art: x[7], c1: x[8], c2: x[9], players: x[10] ?? 2,
 }));
+export const MAX_PLAYERS = 4;
+export const deckFor = players => CARDS.filter(c => c.players <= players); // bigger games get a bigger deck
 
 export const FAMILIES = { crustacean: 'Crustacean', mollusc: 'Mollusc', fish: 'Fish', spiny: 'Spiny-skinned', soft: 'Soft-bodied' };
 export const WHEN = { arrive: 'On arrival', work: 'When worked', tide: 'When the tide arrives' };

@@ -1,4 +1,4 @@
-import { ZONES, CROWDING, FOODS, NOTES, goalPrize, WHEN, EFFECTS } from './data.js';
+import { ZONES, CROWDING, FOODS, NOTES, goalPrize, WHEN, EFFECTS, deckFor } from './data.js';
 import { foodIcon } from './art.js';
 const row = (h, cells) => `<tr><th scope="row">${h}</th>${cells.map(c => `<td>${c}</td>`).join('')}</tr>`;
 export const rulesHTML = `
@@ -20,7 +20,9 @@ export const rulesHTML = `
     <section><h3>Power timing</h3>
       <ul><li><b class="timing on-arrive">${WHEN.arrive}</b>: once, when you settle it.</li><li><b class="timing on-work">${WHEN.work}</b>: each time you work its zone.</li><li><b class="timing on-tide">${WHEN.tide}</b>: each time the tide reaches its zone.</li></ul>
       <p>The label on a creature’s picture says what its power deals in: ${Object.values(EFFECTS).join(', ')}. Point at or tap any card or settled creature to see it larger.</p>
-      <p>Tucked cards go under a creature and are worth a point each.</p></section>
+      <p>Tucked cards go under a creature and are worth a point each.</p>
+      <p>Cards flipped from the deck but not tucked are discarded. When the deck is empty, the next draw shuffles the discards into a new deck. If there are none, no more cards come from the deck.</p>
+      <p>The deck grows with the table: ${deckFor(2).length} cards for 2 players, ${deckFor(3).length} for 3 and ${deckFor(4).length} for 4.</p></section>
     <section><h3>Moon goals</h3>
       <table><thead><tr><th scope="col">Moon</th><th scope="col">1</th><th scope="col">2</th><th scope="col">3</th><th scope="col">4</th></tr></thead><tbody>
       ${row('Most', [0, 1, 2, 3].map(m => goalPrize(m)[0]))}${row('Second', [0, 1, 2, 3].map(m => goalPrize(m)[1]))}</tbody></table>

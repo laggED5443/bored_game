@@ -1,5 +1,5 @@
 // Rules engine. No DOM: it asks an agent (person or computer) for each choice.
-import { CARDS, ZONES, FOODS, TIDE_PATH, POOLS, MOONS, ROUNDS, CROWDING, GOALS, NOTES, goalPrize } from './data.js';
+import { CARDS, deckFor, ZONES, FOODS, TIDE_PATH, POOLS, MOONS, ROUNDS, CROWDING, GOALS, NOTES, goalPrize } from './data.js';
 
 export const card = c => CARDS[typeof c === 'number' ? c : c.id];
 export const tideZone = (S, ahead = 0) => TIDE_PATH[(S.tide + ahead) % TIDE_PATH.length];
@@ -36,7 +36,7 @@ function washIn(S) { S.drift = Array.from({ length: 6 }, () => 'pas'[Math.floor(
 
 export function newGame(seats, { seed = Date.now() | 0, hands, goals, tutorial = false } = {}) {
   const S = { v: 1, rng: seed, moon: 0, round: 0, seat: 0, tide: 0, tally: [], ready: false, over: false, tutorial, log: [], discard: [], open: [], drift: [] };
-  S.deck = shuffle(S, CARDS.map(c => c.id));
+  S.deck = shuffle(S, deckFor(seats.length).map(c => c.id));
   if (hands) S.deck = S.deck.filter(id => !hands.flat().includes(id));
   S.players = seats.map((s, i) => ({
     name: s.name, bot: !!s.bot, level: s.level || 'medium', remote: !!s.remote, food: { p: 1, a: 1, s: 1 }, shore: [[], [], []], goals: [], note: null,
