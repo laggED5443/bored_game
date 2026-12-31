@@ -5,7 +5,7 @@ A browser board game page, hosted on GitHub Pages at https://lagged5443.github.i
 ## Commands
 
     npm start                  # http://localhost:8080 (needs python3)
-    npm test                   # rules simulation, past games and syncing, then difficulty checks (about 20 s)
+    npm test                   # rules simulation, past games, syncing and the online table, then difficulty checks (about 20 s)
     node test/simulate.js      # rules only, about 1 s
 
 There is no build step and there are no npm dependencies. Browser play is not covered by `npm test`, so check UI changes in a real browser.
@@ -35,6 +35,8 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `firestore.rules` | Who may read and write what. Published by hand in the Firebase console |
 | `js/config.js` | PeerJS server options, Firebase project |
 | `js/art.js` | Creatures and food icons, drawn as SVG in code |
+| `js/shore-scene.js` | The beach behind the home screen |
+| `js/table.js` | The four seats on the home screen, for the host and for guests |
 | `js/tutorial.js`, `js/rules.js` | Guided first game, rules card |
 
 ## Things to keep true
@@ -43,6 +45,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - **Card ids are array positions** in `data.js`. Add cards at the end: reordering breaks saved games and the tutorial's fixed hands. A card's last column is the fewest players it is used with; `deckFor()` picks the deck, so do not assume every card is in play.
 - **Game state is plain JSON**, including the random number state. Saving, resuming, online sync and the hard bot all copy it. Use the engine's `rand(S)` for rules, not `Math.random()`.
 - **The host's browser runs online games.** Guests only receive states. Any new secret must be removed in `hideFrom()`, and any new state field a guest needs must be added to `checkState()`, or it is dropped.
+- **The home screen is the lobby.** Inviting a friend opens the room at once, and guests see the table (`checkTable()`) before they sit. Empty seats close up when the game starts, so `net.begin()` renumbers them. Leaving a new table frees the seat; a reload or a saved game keeps it.
 - **Do not trust network data.** Check guest moves with `legal()`, check host messages in `online.js`, and pass names and messages through `esc()` before putting them in HTML.
 - **Animations compare the table before and after a redraw**, finding elements by `data-at`. Keep those attributes when changing markup, and respect reduced motion.
 - **Past games must keep opening.** Records hold a `checkState()` table plus the scores it ended with. If a change makes old tables fail that check, bump `v` in `record.js` and keep reading the old form.

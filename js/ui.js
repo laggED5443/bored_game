@@ -1,13 +1,15 @@
 import { CARDS, ZONES, FOODS, FAMILIES, WHEN, EFFECTS, effectOf, GOALS, NOTES, CROWDING, POOLS, MOONS, ROUNDS, powerText, goalPrize } from './data.js';
 import { newGame, createGame, quote, legal, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
 import { botFor } from './bot.js';
-import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkRequest, checkMoon } from './online.js';
+import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkTable, checkRequest, checkMoon } from './online.js';
 import { gameHistory } from './history.js';
 import { accountHistory } from './sync.js';
 import { current as signedIn, watch, remoteGames } from './account.js';
 import { initAccount, requireAccount, refresh as refreshAccount } from './account-ui.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
+import { tableHTML } from './table.js';
+import { shoreScene } from './shore-scene.js';
 import { rulesHTML } from './rules.js';
 import { before, after, resetMotion } from './motion.js';
 import { STEPS, tutorialGame } from './tutorial.js';
@@ -38,8 +40,9 @@ let step = -1;        // tutorial step, -1 when off
 let shown = -1;       // tutorial step last scrolled to
 let flash = null;     // creature whose power just ran
 let thinking = null;  // seat of the person being waited for
-let net = null, lobby = null;    // set while hosting an online game
+let net = null, lobby = null;    // set while hosting an online game. lobby: only until it starts, with the saved game S if resuming one
 let guest = null, notice = '';   // set while playing in someone else's
+let visit = null;                // the host's table as a guest sees it before the game: { seats, you, text }
 let past = null;      // the history record being looked at, if any
 let kept = null;      // whether the game that just ended was stored
 const deviceGames = gameHistory('tideline'); // finished without an account
@@ -371,7 +374,10 @@ function oneHere(s) {
   for (const p of s.players.filter(isLocal).slice(1)) { p.bot = true; p.level = 'medium'; s.log.push(`The computer now plays for ${p.name}.`); }
 }
 function home() {
-  session++; net?.close(); net = null; guest?.close(); guest = null; notice = ''; lobby = null;
+  session++; net?.close(); net = null; notice = ''; lobby = null; roomCode = null;
+  if (S) guest?.close(); else if (guest) { guest.leave(); seatName.clear(visit.room); }
+  guest = null; visit = null;
+  seats = seats.map(s => s?.kind === 'friend' ? null : s); if (!seats.some((s, i) => i && s)) seats[1] = newBot();
   if (location.search) history.replaceState(null, '', location.pathname);
   S = null; past = null; wait = null; thinking = null; step = -1; pin = null; resetMotion(); renderHome();
   $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true; requireAccount();
@@ -379,58 +385,50 @@ function home() {
 
 /* ---------- online: hosting ---------- */
 const canHandOver = seat => `<button class="btn small" data-handover="${seat}">Let the computer play</button>`;
-function openLobby(state) {
-  const room = state.online?.room || newRoom(), was = state.online?.tokens || {};
-  const seats = new Map(state.players.flatMap((p, i) => p.remote ? [[i, { name: p.name, token: was[i] || null }]] : []));
-  lobby = { S: state, returning: !!state.online, status: 'connecting' };
-  net = hostRoom({ room, seats,
-    onStatus: (s, why) => { if (lobby) { lobby.status = s; lobby.why = why; renderLobby(); } },
+const tokens = () => Object.fromEntries([...net.seats].map(([i, x]) => [i, x.token]));
+function openRoom(room, at, saved = null) {
+  lobby = { S: saved, status: 'connecting' };
+  const own = net = hostRoom({ room, seats: at, resuming: !!saved, table: you => ({ seats: atTable(), you }),
+    onStatus: (s, why) => { if (lobby && net === own) { lobby.status = s; lobby.why = why; renderHome(); } },
     onChange: seat => {
-      const s = net.seats.get(seat), G = lobby ? lobby.S : S;
-      if (!s || !G) return;
-      if (lobby) {
-        if (s.token && !lobby.returning) G.players[seat].name = unique(G.players, seat, s.name);
-        renderLobby();
-      } else { net.send(seat, { t: 'state', S: hideFrom(S, seat), flash, thinking, active, pulse }); render(); }
-      G.online = { room, tokens: Object.fromEntries([...net.seats].map(([i, x]) => [i, x.token])) };
+      if (net !== own) return;
+      const G = lobby ? lobby.S : S;
+      if (G) G.online = { room, tokens: tokens() };
+      if (lobby) { renderHome(); net.showTable(); }
+      else if (S && net.seats.has(seat)) { net.send(seat, { t: 'state', S: hideFrom(S, seat), flash, thinking, active, pulse }); render(); }
     } });
-  renderLobby();
+  renderHome();
 }
-function unique(players, seat, name) {
-  if (name === 'You') name = 'Guest';
-  let out = name; for (let n = 2; players.some((p, i) => i !== seat && p.name === out); n++) out = `${name} ${n}`;
+function resumeRoom(state) { // brings everyone back to a saved online game
+  const was = state.online?.tokens || {};
+  openRoom(state.online?.room || newRoom(), new Map(state.players.flatMap((p, i) => p.remote ? [[i, { name: p.name, token: was[i] || null }]] : [])), state);
+}
+function unique(taken, name) {
+  let out = name; for (let n = 2; taken.includes(out); n++) out = `${name} ${n}`;
   return out;
-}
-function renderLobby() {
-  const link = `${location.origin}${location.pathname}?join=${net.room}`, all = [...net.seats.keys()].every(net.here);
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-  modal(`<h2>${lobby.returning ? 'Bring everyone back' : 'Invite your friends'}</h2>
-    <p>Send this link. ${lobby.returning ? 'Anyone who still has the game open rejoins by themselves.' : 'It works for as long as this page stays open.'}</p>
-    <div class="invite"><input readonly aria-label="Invite link" value="${esc(link)}" id="link"><button class="btn" id="copy">Copy link</button></div>
-    ${local ? '<p><small>You are on localhost, so this link only opens on this computer. It will work anywhere once the game is on the web.</small></p>' : ''}
-    <ul class="seats">${lobby.S.players.map((p, i) => `<li>${p.remote && !lobby.returning && !net.here(i) ? `Player ${i + 1}` : `<b>${esc(p.name)}</b>`}: ${p.bot ? 'computer' : !p.remote ? 'you' : net.here(i) ? 'connected' : `waiting ${canHandOver(i)}`}</li>`).join('')}</ul>
-    <p role="status">${{ connecting: 'Opening the room…', open: all ? 'Everyone is here.' : 'The room is open.', offline: 'Can’t reach the matchmaking service. Trying again…', failed: esc(lobby.why || '') }[lobby.status]}</p>
-    <p><button class="btn main" id="begin" ${all ? '' : 'disabled'}>${lobby.returning ? 'Carry on' : 'Start game'}</button> <button class="btn" id="again">Cancel</button></p>`);
 }
 function handOver(seat) {
   const G = lobby ? lobby.S : S, p = G.players[seat];
   p.remote = false; p.bot = true; p.level = 'medium';
   net.release(seat);
-  if (lobby) { if (!lobby.returning) p.name = unique(G.players, seat, 'Marnie'); renderLobby(); } else render();
+  if (lobby) { renderHome(); net.showTable(); } else render();
 }
 
 /* ---------- online: joining ---------- */
-function join(room, name) {
-  const mine = ++session; step = -1; S = null; wait = null;
-  const waiting = text => modal(`<h2>Joining the game</h2><p role="status">${text}</p><button class="btn" id="again">Leave</button>`);
+// sit: take a seat at once, or show the table first.
+function join(room, name, sit) {
+  guest?.close();
+  const mine = ++session; step = -1; S = null; wait = null; visit = { room, seats: [], you: null, text: '' };
+  const waiting = text => { visit.text = text; renderHome(); };
   const ended = text => { wait = null; modal(`<h2>${text}</h2><button class="btn main" id="again">Go home</button>`); };
-  history.replaceState(null, '', `${location.pathname}?join=${room}`); seatName.set(room, name);
-  waiting('Connecting…');
-  guest = joinRoom({ room, name,
+  history.replaceState(null, '', `${location.pathname}?join=${room}`); if (sit) seatName.set(room, name);
+  waiting('Finding the table…');
+  guest = joinRoom({ room, name, sit,
     onStatus(s, why) {
       if (mine !== session || S?.over) return;
-      const text = { noroom: 'The host isn’t there right now. Trying again…', lost: 'Connection lost. Trying again…', failed: esc(why || '') }[s];
-      if (S) { notice = text; wait = null; $('#modal').close(); render(); } else waiting(text);
+      const text = { noroom: 'The host isn’t there right now. Trying again…', lost: 'Connection lost. Trying again…', failed: why || '' }[s];
+      if (!S) visit.seats = [];
+      if (S) { notice = esc(text); wait = null; $('#modal').close(); render(); } else waiting(text);
     },
     onMessage(m) {
       if (mine !== session) return;
@@ -438,10 +436,11 @@ function join(room, name) {
       if (m.t === 'full' || m.t === 'replaced') seatName.clear(room); // no seat left to rejoin
       if (m.t === 'full') return ended('This game is already full');
       if (m.t === 'elsewhere') return ended('You opened this game in another tab');
-      if (m.t === 'replaced') return ended('The computer took over your seat');
-      if (m.t === 'ended') { if (!S?.over) { notice = 'The host left. You’ll rejoin if they come back.'; wait = null; $('#modal').close(); S ? render() : waiting(notice); } return; }
+      if (m.t === 'replaced') return ended(S ? 'The computer took over your seat' : 'The host closed your seat');
+      if (m.t === 'ended') { if (S?.over) return; notice = 'The host left. You’ll rejoin if they come back.'; wait = null; if (S) { $('#modal').close(); render(); } else { visit.seats = []; waiting(notice); } return; }
       try {
-        if (m.t === 'welcome') { notice = ''; if (!S) waiting('You’re in. The game starts when the host is ready.'); }
+        if (m.t === 'welcome') { notice = ''; if (!S) { seatName.set(room, name); waiting('You’re in. The game begins when the host starts it.'); } }
+        else if (m.t === 'table') { if (S) return; const t = checkTable(m); Object.assign(visit, t); waiting(t.you !== null ? 'You’re in. The game begins when the host starts it.' : t.seats.some(s => s?.kind === 'open') ? 'There’s a seat for you.' : 'Every seat is taken right now. This changes if one opens up.'); }
         else if (m.t === 'state') {
           const first = !S; let was = S?.over; S = checkState(m.S);
           flash = Number.isInteger(m.flash) ? m.flash : null; thinking = Number.isInteger(m.thinking) && S.players[m.thinking] ? m.thinking : null;
@@ -450,7 +449,7 @@ function join(room, name) {
           const turn = Number.isInteger(m.active) && S.players[m.active] ? m.active : viewer;
           if (turn !== active) setActive(turn);
           pulse = m.pulse && S.players[m.pulse.i] && ZONES[m.pulse.zone] ? { i: Number(m.pulse.i), zone: Number(m.pulse.zone) } : null;
-          if (first) { $('#modal').close(); openGame(); }
+          if (first) { visit = null; $('#modal').close(); openGame(); }
           if (!S.players[viewer].hand.includes(picked)) picked = null;
           render(); if (S.over && !was) { keep(); pin = null; wait = null; render(); results(); }
         } else if (!S) return;
@@ -467,24 +466,68 @@ function join(room, name) {
 function act(v) { const w = wait; wait = null; picked = null; renderPrompt(); w.resolve(v); }
 
 /* ---------- home screen ---------- */
-const KINDS = { human: 'You', online: 'A friend online', easy: 'Computer, easy', medium: 'Computer, medium', hard: 'Computer, hard', off: 'Nobody' };
-let seats = [{ name: 'You', kind: 'human' }, { name: 'Marnie', kind: 'medium' }, { name: 'Pike', kind: 'off' }, { name: 'Wren', kind: 'off' }];
+// Seats at a new table: the host first, then { kind: 'bot', name, level }, { kind: 'friend' } or null.
+const BOTS = ['Marnie', 'Pike', 'Wren'], LEVELS = ['easy', 'medium', 'hard'];
+const newBot = () => ({ kind: 'bot', name: BOTS.find(n => !seats.some(s => s?.name === n)), level: 'medium' });
+let seats = [{ kind: 'host' }, { kind: 'bot', name: 'Marnie', level: 'medium' }, null, null];
+let roomCode = null; // kept until the host goes home, so a link already sent keeps working
+const friends = () => seats.filter(s => s?.kind === 'friend').length;
+// The table as everyone sees it, with friends' names filled in and no two alike.
+function atTable() {
+  if (lobby?.S) return lobby.S.players.map((p, i) => ({ kind: p.bot ? 'bot' : !p.remote ? 'host' : net.here(i) ? 'friend' : 'away', name: p.name, level: p.level }));
+  const taken = [];
+  return seats.map((s, i) => {
+    if (!s) return null;
+    const x = s.kind === 'friend' ? net?.seats.get(i) : null;
+    if (s.kind === 'friend' && !x?.token) return { kind: 'open', name: '' };
+    const name = unique(taken, s.kind === 'host' ? signedIn()?.name || (friends() ? 'Host' : 'You') : x ? (x.name === 'You' ? 'Guest' : x.name) : s.name);
+    taken.push(name);
+    return { kind: x ? (net.here(i) ? 'friend' : 'away') : s.kind, name, level: s.level };
+  });
+}
+const put = (el, k, v) => { if (el[k] !== v) el[k] = v; }; // leaves unchanged text alone, so it isn't read out again
 function renderHome() {
   $('#resume').hidden = !store.get(); $('#past').hidden = !hasPast();
-  $('#seats').innerHTML = seats.map((s, i) => `<div class="seat"><label>Player ${i + 1}<input maxlength="14" data-name="${i}" ${s.kind === 'online' ? 'disabled value="Chosen by friend"' : `value="${esc(s.name)}"`}></label>
-    <label>Played by<select data-kind="${i}">${Object.entries(KINDS).filter(([v]) => (v !== 'off' || i >= 2) && (v !== 'online' || i) && (v !== 'human' || !i)).map(([v, l]) => `<option value="${v}" ${s.kind === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>`).join('');
+  $('#home').classList.toggle('busy', !!(lobby || visit));
+  const t = visit?.seats ?? atTable(), here = document.activeElement?.closest('#table') && document.activeElement.id;
+  $('#table').innerHTML = tableHTML(t, visit ? visit.you : t.findIndex(s => s?.kind === 'host'), visit ? 'guest' : lobby?.S ? 'resume' : 'edit', signedIn()?.name || 'Guest');
+  if (here) (document.getElementById(here) || $(`#table [id^="${here.replace(/[^-]*$/, '')}"]`) || $('#table button') || $('#again')).focus();
+  const missing = t.filter(s => s?.kind === 'open' || s?.kind === 'away').length, count = t.filter(Boolean).length;
+  const begin = $('#begin'); begin.hidden = !!visit; begin.disabled = !!missing || count < 2;
+  put(begin, 'textContent', missing ? `Waiting for ${missing}` : lobby?.S ? 'Carry on' : 'Start game');
+  $('#invite').hidden = !lobby; $('#join').hidden = !!(lobby || visit); $('#again').hidden = !(visit || lobby?.S);
+  put($('#again'), 'textContent', visit && visit.you === null ? 'Not now' : 'Leave');
+  if (lobby) put($('#link'), 'value', `${location.origin}${location.pathname}?join=${net.room}`);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+  put($('#table-status'), 'textContent', visit ? visit.text : !lobby ? (count < 2 ? 'Invite a friend or add a computer to play.' : '')
+    : { connecting: 'Opening the table…', offline: 'Can’t reach the matchmaking service. Trying again…', failed: lobby.why || '' }[lobby.status]
+      ?? (!missing ? 'Everyone is here.' : `${lobby.S ? 'Friends with the game still open rejoin by themselves.' : 'Send this link, and keep this page open.'}${local ? ' On localhost it only works on this computer.' : ''}`));
 }
-$('#seats').addEventListener('input', e => { const { name, kind } = e.target.dataset; if (name) seats[name].name = e.target.value; if (kind) { seats[kind].kind = e.target.value; renderHome(); $(`[data-kind="${kind}"]`).focus(); } });
-$('#setup').addEventListener('submit', e => {
-  e.preventDefault(); step = -1;
-  const online = seats.some(s => s.kind === 'online');
-  const G = newGame(seats.filter(s => s.kind !== 'off').map((s, i) => ({
-    name: s.kind === 'online' ? `Player ${i + 1}` : online && s.name.trim() === 'You' ? 'Host' : s.name.trim() || `Player ${i + 1}`,
-    bot: ['easy', 'medium', 'hard'].includes(s.kind), level: s.kind, remote: s.kind === 'online',
-  })));
-  online ? openLobby(G) : start(G);
-});
-$('#join').addEventListener('submit', e => { e.preventDefault(); const room = cleanRoom($('#room').value.split('join=').pop()); if (room) join(room, cleanName($('#who').value)); });
+function copyLink() {
+  const b = $('#copy'), pick = () => { $('#link').focus(); $('#link').select(); };
+  navigator.clipboard?.writeText($('#link').value).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 2000); }, pick) ?? pick();
+}
+function setSeat(what, i) {
+  if (what === 'sit') { if (guest && visit) { visit.text = 'Sitting down…'; guest.sit(); renderHome(); } return; }
+  if (lobby?.S) { if (what === 'bot') handOver(i); return; }
+  if (what === 'level') { const s = seats[i]; s.level = LEVELS[(LEVELS.indexOf(s.level) + 1) % 3]; }
+  else {
+    if (seats[i]?.kind === 'friend') net.release(i);
+    seats[i] = what === 'invite' ? { kind: 'friend' } : what === 'bot' ? newBot() : null;
+  }
+  if (what === 'invite') { if (net) net.add(i); else openRoom(roomCode ||= newRoom(), new Map([[i, {}]])); }
+  else if (net && !friends()) { net.close(); net = lobby = null; }
+  renderHome(); net?.showTable();
+  if (what === 'invite') copyLink();
+}
+function begin() {
+  step = -1;
+  const saved = lobby?.S, t = atTable(), order = t.flatMap((s, i) => s ? [i] : []);
+  const G = saved || newGame(order.map(i => ({ name: t[i].name, bot: t[i].kind === 'bot', level: t[i].level, remote: t[i].kind === 'friend' })));
+  if (net) { net.begin(saved ? null : order); G.online = { room: net.room, tokens: tokens() }; }
+  lobby = null; start(G);
+}
+$('#join').addEventListener('submit', e => { e.preventDefault(); const room = cleanRoom($('#room').value.split('join=').pop()); if (room) join(room, cleanName(signedIn()?.name), true); });
 function learn() {
   const g = newGame([{ name: 'You' }, { name: 'Marnie', bot: true }], { ...tutorialGame, tutorial: true });
   g.ready = true; g.players[0].note = 3; g.players[1].note = 6; g.players[0].food.p++; g.players[1].food.a++;
@@ -516,12 +559,13 @@ document.addEventListener('click', e => {
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete for good'; b.ariaLabel = null; return; }
     const ok = pastGames.remove(d.forget); showPast(ok ? '' : 'This browser would not delete that game.'); $('#modal .pastlist button, #modal [data-close]')?.focus(); $('#past').hidden = !hasPast(); return;
   }
+  if ('seat' in d) { const [what, i] = d.seat.split(':'); return setSeat(what, +i); }
   if ('handover' in d) return handOver(+d.handover);
   switch (b.id) {
-    case 'begin': { const G = lobby.S; lobby = null; $('#modal').close(); return start(G); }
-    case 'copy': navigator.clipboard?.writeText($('#link').value).then(() => { b.textContent = 'Copied'; }, () => $('#link').select()) ?? $('#link').select(); return;
+    case 'begin': return begin();
+    case 'copy': return copyLink();
     case 'learn': return learn();
-    case 'resume': { step = -1; const s = store.get(); if (s?.v !== 1) return renderHome(); oneHere(s); return s.players.some(p => p.remote) ? openLobby(s) : start(s); }
+    case 'resume': { step = -1; const s = store.get(); if (s?.v !== 1) return renderHome(); oneHere(s); return s.players.some(p => p.remote) ? resumeRoom(s) : start(s); }
     case 'unpick': picked = null; return render();
     case 'next': step = stepNow().last ? -1 : step + 1; return render();
     case 'skip': step = -1; return render();
@@ -548,20 +592,14 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') peek(null); 
 document.addEventListener('scroll', placePeek, { capture: true, passive: true });
 new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').offsetHeight + 'px')).observe($('#tray'));
 $('#rules').innerHTML = rulesHTML;
-let knownName = ''; // the username last filled into the forms
-function fillName(me) {
-  const name = me?.name ?? '';
-  if (seats[0].name === (knownName || 'You')) seats[0].name = name || 'You';
-  if ($('#who').value === knownName) $('#who').value = name;
-  knownName = name;
-}
+$('#scene').innerHTML = shoreScene();
 const invited = cleanRoom(new URLSearchParams(location.search).get('join'));
-const rejoin = () => { // back into a game this device had joined, once signed in
-  const name = invited && location.search && !S && !guest && signedIn()?.name && seatName.get(invited);
-  if (name) { $('#who').value = name; join(invited, name); }
+const enter = () => { // from an invite link, once signed in: back into a seat this device had, or a look at the table
+  const me = invited && location.search && !S && !guest && !lobby && signedIn()?.name;
+  if (me) { const had = seatName.get(invited); join(invited, had || me, !!had); }
 };
-watch(me => { useAccount(me); fillName(me); renderHome(); rejoin(); });
-useAccount(signedIn()); fillName(signedIn());
+watch(me => { useAccount(me); renderHome(); net?.showTable(); enter(); });
+useAccount(signedIn());
 initAccount({
   extra: adoptHTML, playing: () => !!(S || guest || lobby), invited: () => !!(invited && location.search),
   flush: async () => { await pastGames.sync?.(); return pastGames.waiting?.() ?? 0; },
@@ -569,7 +607,6 @@ initAccount({
 });
 addEventListener('online', () => pastGames.sync?.());
 renderHome();
-if (invited) { $('#room').value = invited; $('#join h2').textContent = 'You’re invited to a game'; $('#who').focus(); }
-rejoin();
+enter();
 // Leaving the page by accident would end an online game for everyone.
 addEventListener('beforeunload', e => { if (net && S && !S.over) e.preventDefault(); });

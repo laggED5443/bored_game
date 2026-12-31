@@ -22,20 +22,28 @@ const post = (c, m) => { try { if (c?.open) c.send(m); } catch { /* closing: the
 
 /* ---------- host ---------- */
 // seats: Map of seat number -> { name, token }. Tokens let a friend reclaim a seat after a reload.
-export function hostRoom({ room, seats, onChange, onStatus }) {
-  let peer, closed = false, serial = 0;
-  for (const s of seats.values()) Object.assign(s, { conn: null, heard: 0, pending: null });
+// Until begin(), people with the link can look at the table before sitting down. table(seat) gives what to show them,
+// with seat null for someone only looking. resuming: the seats belong to people from a saved game, so leaving keeps them.
+export function hostRoom({ room, seats, resuming = false, table, onChange, onStatus }) {
+  let peer, closed = false, serial = 0, gathering = true;
+  const lookers = new Map(); // connection -> when it was last heard
+  const fresh = s => ({ name: '', token: null, ...s, conn: null, heard: 0, pending: null });
+  for (const [i, s] of seats) seats.set(i, fresh(s));
   const drop = s => { const c = s.conn; s.conn = null; try { c?.close(); } catch { /* already gone */ } };
   const free = () => [...seats].find(([, s]) => !s.token);
 
   function receive(c, m) {
     if (!m || typeof m !== 'object') return;
     let hit = [...seats].find(([, s]) => s.conn === c);
-    if (m.t === 'hello' && !hit) {
+    if (lookers.has(c)) lookers.set(c, Date.now());
+    if ((m.t === 'hello' || m.t === 'look') && !hit) {
       const token = typeof m.token === 'string' && m.token.length >= 16 ? m.token.slice(0, 40) : null;
       if (!token) return;
-      hit = [...seats].find(([, s]) => s.token === token) || free();
-      if (!hit) { post(c, { t: 'full' }); return; }
+      hit = [...seats].find(([, s]) => s.token === token);
+      if (!hit && m.t === 'look' && gathering && (lookers.has(c) || lookers.size < 20)) { lookers.set(c, Date.now()); post(c, { t: 'table', ...table(null) }); return; }
+      hit ||= m.t === 'hello' && free();
+      if (!hit) { lookers.delete(c); post(c, { t: 'full' }); return; }
+      lookers.delete(c);
       const [seat, s] = hit;
       if (s.conn) { post(s.conn, { t: 'elsewhere' }); const old = s.conn; s.conn = null; setTimeout(() => old.close(), 500); }
       if (!s.token) { s.token = token; s.name = cleanName(m.name) || `Player ${seat + 1}`; }
@@ -46,6 +54,7 @@ export function hostRoom({ room, seats, onChange, onStatus }) {
     }
     if (!hit) return;
     const s = hit[1]; s.heard = Date.now();
+    if (m.t === 'bye' && gathering) { s.conn = null; if (!resuming) { s.token = null; s.name = ''; } onChange(hit[0]); return; }
     if (m.t === 'answer' && s.pending && m.n === s.pending.msg.n) {
       if (s.pending.check(m.v)) { const p = s.pending; s.pending = null; p.resolve(m.v); }
       else post(c, s.pending.msg); // not a legal choice: ask again
@@ -63,25 +72,37 @@ export function hostRoom({ room, seats, onChange, onStatus }) {
     };
     open();
   }).catch(e => onStatus('failed', e.message));
-  const lost = c => { for (const [seat, s] of seats) if (s.conn === c) { s.conn = null; onChange(seat); } };
-  const beat = setInterval(() => { for (const [seat, s] of seats) if (s.conn) { if (Date.now() - s.heard > SILENT) { drop(s); onChange(seat); } else post(s.conn, { t: 'ping' }); } }, PING);
+  const lost = c => { lookers.delete(c); for (const [seat, s] of seats) if (s.conn === c) { s.conn = null; onChange(seat); } };
+  const beat = setInterval(() => { for (const [seat, s] of seats) if (s.conn) { if (Date.now() - s.heard > SILENT) { drop(s); onChange(seat); } else post(s.conn, { t: 'ping' }); }
+    for (const [c, heard] of lookers) { if (Date.now() - heard > SILENT) { lookers.delete(c); c.close(); } else post(c, { t: 'ping' }); } }, PING);
   return {
     room, seats,
+    add(seat) { seats.set(seat, fresh()); },
+    showTable() { for (const [seat, s] of seats) post(s.conn, { t: 'table', ...table(seat) }); for (const c of lookers.keys()) post(c, { t: 'table', ...table(null) }); },
+    // Closes the table. order: the old seat numbers in playing order, since empty seats are left out of the game.
+    begin(order) {
+      gathering = false;
+      for (const c of lookers.keys()) { post(c, { t: 'full' }); setTimeout(() => c.close(), 500); }
+      lookers.clear();
+      if (order) { const was = new Map(seats); seats.clear(); order.forEach((old, i) => { if (was.has(old)) seats.set(i, was.get(old)); }); }
+    },
     here: seat => !!seats.get(seat)?.conn,
     send: (seat, m) => post(seats.get(seat)?.conn, m),
     request: (seat, m, check) => new Promise(resolve => { const s = seats.get(seat), msg = { ...m, n: ++serial }; s.pending = { msg, check, resolve }; post(s.conn, msg); }),
     // Gives a seat to the computer. A waiting request resolves to undefined.
     release(seat) { const s = seats.get(seat); if (!s) return; seats.delete(seat); post(s.conn, { t: 'replaced' }); const c = s.conn; setTimeout(() => c?.close(), 500); s.pending?.resolve(undefined); },
-    close() { closed = true; clearInterval(beat); for (const s of seats.values()) post(s.conn, { t: 'ended' }); setTimeout(() => peer?.destroy(), 300); },
+    close() { closed = true; clearInterval(beat); for (const c of [...[...seats.values()].map(s => s.conn), ...lookers.keys()]) post(c, { t: 'ended' }); setTimeout(() => peer?.destroy(), 300); },
   };
 }
 
 /* ---------- guest ---------- */
-export function joinRoom({ room, name, onMessage, onStatus }) {
+// sit: whether to take a seat at once, or only look at the table until sit() is called.
+export function joinRoom({ room, name, sit = true, onMessage, onStatus }) {
   const key = 'slack-water-seat-' + room;
   let token; try { token = localStorage.getItem(key); } catch { /* storage blocked */ }
   if (!token) { token = code(24); try { localStorage.setItem(key, token); } catch { /* a reload will lose the seat */ } }
   let peer, conn, closed = false, heard = 0, timer;
+  const greet = () => post(conn, { t: sit ? 'hello' : 'look', name: sit ? name : '', token });
   const again = () => { if (closed) return; clearTimeout(timer); timer = setTimeout(dial, RETRY); };
   const shut = () => { closed = true; clearInterval(beat); clearTimeout(timer); setTimeout(() => peer?.destroy(), 300); };
   async function dial() {
@@ -95,7 +116,7 @@ export function joinRoom({ room, name, onMessage, onStatus }) {
     p.on('open', () => {
       if (p !== peer || conn) return;
       const c = conn = p.connect(PREFIX + room, { reliable: true, serialization: 'json' });
-      c.on('open', () => { heard = Date.now(); post(c, { t: 'hello', name, token }); });
+      c.on('open', () => { heard = Date.now(); greet(); });
       c.on('data', m => {
         if (c !== conn || closed || !m || typeof m !== 'object') return;
         heard = Date.now();
@@ -108,7 +129,9 @@ export function joinRoom({ room, name, onMessage, onStatus }) {
   }
   const beat = setInterval(() => { if (!closed && Date.now() - heard > SILENT) { onStatus('lost'); clearTimeout(timer); dial(); } }, PING);
   dial();
-  return { answer: (n, v) => post(conn, { t: 'answer', n, v }), close: shut };
+  return { answer: (n, v) => post(conn, { t: 'answer', n, v }), close: shut,
+    sit() { sit = true; greet(); },
+    leave() { post(conn, { t: 'bye' }); shut(); } }; // gives the seat back, where close() keeps it for a reload
 }
 
 /* ---------- what each side may see ---------- */
@@ -139,6 +162,13 @@ export function checkState(m) {
       shore: list(p.shore, 3, z => list(z, 4, c => ({ id: id(c.id), young: int(c.young, 0, CARDS[id(c.id)].room), shoal: int(c.shoal, 0, CARDS.length) }))),
     })),
   };
+}
+// The table before a game: who sits where. null is a seat nobody was asked to fill.
+const SEATS = ['host', 'friend', 'away', 'open', 'bot'], LEVELS = ['easy', 'medium', 'hard'];
+export function checkTable(m) {
+  const pick = (x, from) => { if (!from.includes(x)) throw new Error('Bad message from host'); return x; };
+  const seats = list(m.seats, MAX_PLAYERS, s => s === null ? null : { kind: pick(s.kind, SEATS), name: str(s.name ?? '', 20), level: s.kind === 'bot' ? pick(s.level, LEVELS) : null });
+  return { seats, you: m.you === null || m.you === undefined ? null : int(m.you, 0, seats.length - 1) };
 }
 export function checkRequest(r) {
   return {

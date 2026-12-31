@@ -11,28 +11,27 @@
 </head>
 <body>
 <main id="home">
-  <div class="home-sea" aria-hidden="true"><div class="water"></div></div>
+  <div class="home-sea" id="scene" aria-hidden="true"></div>
   <div class="home-in">
-    <h1>Tideline</h1>
-    <div class="intro"><p class="lede">Fill a shoreline with creatures that feed, shelter and multiply together. Work with the tide, because it never stays where you want it.</p>
-    <div class="home-actions">
-      <button class="btn main" id="learn">Learn by playing</button>
-      <button class="btn" id="resume" hidden>Resume saved game</button>
-      <button class="btn" id="past" hidden>Past games</button>
-      <button class="btn" data-rules>Rules card</button>
-      <button class="btn" id="account-open">Sign in</button>
+    <div class="home-top">
+      <h1>Tideline</h1>
+      <div class="home-actions">
+        <button class="btn main solo" id="resume" hidden>Resume saved game</button>
+        <button class="btn solo" id="learn">Learn by playing</button>
+        <button class="btn" data-rules>Rules card</button>
+        <button class="btn solo" id="past" hidden>Past games</button>
+        <button class="btn" id="account-open">Sign in</button>
+      </div>
     </div>
-    <form id="join">
-      <h2>Join a friend’s game</h2>
-      <div class="seat"><label>Your name<input id="who" maxlength="14" required autocomplete="nickname"></label>
-      <label>Invite link or code<input id="room" required autocomplete="off"></label></div>
-      <button class="btn" type="submit">Join game</button>
-    </form></div>
-    <form id="setup">
-      <h2>New game</h2>
-      <div id="seats"></div>
-      <button class="btn" type="submit">Start game</button>
-    </form>
+    <h2 class="sr">Players</h2>
+    <ul class="table" id="table"></ul>
+    <div class="bar">
+      <button class="btn main big" id="begin">Start game</button>
+      <p id="table-status" role="status"></p>
+      <div class="invite" id="invite" hidden><input readonly aria-label="Invite link" id="link"><button class="btn" id="copy">Copy link</button></div>
+      <button class="btn" id="again" hidden>Leave</button>
+      <form id="join"><label for="room">Have a code?</label><input id="room" required autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn" type="submit">Join</button></form>
+    </div>
   </div>
 </main>
 <div id="game" hidden>
