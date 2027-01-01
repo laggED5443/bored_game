@@ -9,6 +9,7 @@ service cloud.firestore {
     // A username is two documents written together, so nobody can hold two or take someone else's.
     match /users/{uid} {
       allow get: if me(uid);
+      allow list: if admin(); // usernames only. The rest of an account stays private
       allow create: if me(uid) && request.resource.data.keys().hasOnly(['name'])
         && request.resource.data.name is string && request.resource.data.name.matches('^[A-Za-z0-9_-]{2,14}$')
         && !(request.resource.data.name.lower() in ['you', 'host', 'guest'])
@@ -57,13 +58,13 @@ service cloud.firestore {
     match /admins/{uid} { allow get: if me(uid); }
     match /online/{uid} {
       allow get: if me(uid);
-      allow list: if request.auth != null && request.query.limit <= 60;
+      allow list: if request.auth != null && request.query.limit <= 60 || admin();
       allow create, update: if beat(uid) && !existsAfter(/databases/$(db)/documents/unseen/$(uid));
       allow delete: if me(uid);
     }
     match /unseen/{uid} {
       allow get: if me(uid);
-      allow list: if admin() && request.query.limit <= 60;
+      allow list: if admin();
       allow create, update: if beat(uid) && !existsAfter(/databases/$(db)/documents/online/$(uid));
       allow delete: if me(uid);
     }

@@ -77,6 +77,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 
 - **Hidden people are in `unseen`, not `online`**, and only admins can read it. Never copy them anywhere others can read, and keep telling people that an admin still sees them.
 - **Admins are documents in `admins`**, named after the user id and made by hand in the Firebase console. This repo is public, so never put an admin's id or email in it.
+- Admins see every account. That reads two documents per account, so `accounts()` runs when the list is opened, never on the 30 s refresh.
 - Nothing is sent until the account says whether the person hides. A refused update means they hid on another device.
 - Pages check for invitations every 30 s and report in every 2 min, to stay within Firebase's free daily limits. Work out the reads before making either faster.
 - Every page calls `initPeople()`. Its `table()` gives the room others can be invited to.

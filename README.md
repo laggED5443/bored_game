@@ -29,7 +29,7 @@ There is no build step and nothing to install.
 
 ## Who's online
 
-Signed-in players can see who is on the site or was in the last week, and invite them to a table. Anyone can hide from the list. Admins still see them.
+Signed-in players can see who is on the site or was in the last week, and invite them to a table. Anyone can hide from the list. Admins still see them, and see every account, most recently active first.
 
 To make someone an admin, open the Firebase console. Copy their User UID from Authentication, then in Firestore create a collection `admins` with a document whose ID is that UID. The document can be empty.
 
