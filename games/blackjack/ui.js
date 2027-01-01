@@ -7,10 +7,13 @@ import { cardHTML, shuffled, suitMark, SUITS } from '../../js/cards.js';
 import { MIN, DECKS, newHand, moves, cost, act, total, natural, result, payout, staked } from './engine.js';
 import { chips, lettering, BULBS, TRAY, SHOE } from './table.js';
 import { practiceShoe, COACH } from './tutorial.js';
+import { unlock, mute, cut, play, playCards } from './sound.js';
 
-const KEY = 'blackjack-hand-', BET = 'blackjack-bet';
+const KEY = 'blackjack-hand-', BET = 'blackjack-bet', MUTED = 'blackjack-muted';
 const store = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage blocked: a reload loses the hand */ } }, clear(k) { try { localStorage.removeItem(k); } catch { /* same */ } } };
 const sleep = ms => new Promise(r => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : ms));
+const SHUFFLE = 750; // ms the cards wait for the shuffle to be heard
+const shuffleHeard = () => new Promise(r => setTimeout(r, store.get(MUTED) ? 0 : SHUFFLE));
 const key = () => KEY + current()?.uid;
 
 let S = null, busy = false, problem = '';
@@ -85,6 +88,7 @@ function render() {
   const dealt = S ? S.dealer.map((c, i) => i < seen ? c : null) : [];
   const [side, dealer] = dealerSide(), ended = !!S && showing();
   $('#motto').classList.toggle('ended', ended); $('#motto').classList.toggle('won', ended && payout(S) > staked(S)); draw($('#motto'), middle());
+  $('#table').classList.toggle('opening', !!S && seen === 1 && S.hands.length === 1 && S.hands[0].cards.length === 2);
   draw($('#dealer'), `<div class="hand ${side}">${fan('d' + seen, dealt, S ? dealerSign() : '')}<p class="count">${S ? `${count(S.dealer.slice(0, seen))}${dealer}` : dealer}</p></div>`);
   $('#table').classList.toggle('lit', showing() && result(S, S.hands[0]).how === 'blackjack');
   $('#hands').classList.toggle('split', (S?.hands.length ?? 0) > 1);
@@ -102,23 +106,35 @@ function render() {
   else if (wallet.state) { const bet = nextBet(); html = `<form id="bet"><button type="button" class="btn" data-chip="half">Half</button><label>Bet<input name="bet" type="number" inputmode="numeric" required min="${MIN}" step="${MIN}" max="${Math.floor(wallet.state.balance / MIN) * MIN}" value="${bet}"></label><button type="button" class="btn" data-chip="double">Double it</button><button type="button" class="btn" data-chip="all">All in</button><button class="btn main" type="submit" ${busy ? 'disabled' : ''}>${S ? 'Deal again' : 'Deal'}</button></form>`; }
   else if (problem) html = '<button class="btn main" id="reopen">Try again</button>';
   draw($('#controls'), html);
-  const c = COACH[step]; $('#coach').hidden = !c; $('#learn').disabled = !!S && !paid && step < 0;
+  const c = COACH[step]; $('#coach').hidden = !c; $('#learn').disabled = busy || !!S && !paid && step < 0;
   if (c) draw($('#coach'), `<h3>${c.title}</h3><p>${c.text}</p><div>${c.want ? '' : `<button class="btn small main" id="next">${step === COACH.length - 1 ? 'Play for real' : 'Next'}</button>`}${step === COACH.length - 1 ? '' : '<button class="btn small quiet" id="skip">End practice</button>'}</div>`);
 }
 
+// The first four cards go out, then it is your turn.
+function opening() { playCards(4); if (!S.over && step < 0) play('turn', .75); }
+// How the round ended, all hands together. A single bust was already heard when it happened.
+function ending() {
+  const gain = payout(S) - staked(S), how = S.hands.length === 1 ? result(S, S.hands[0]).how : '';
+  if (S.hands.every(h => bust(h.cards))) return;
+  play(how === 'blackjack' ? how : gain > 0 ? 'win' : gain < 0 ? 'lose' : 'tie', .35);
+  if (gain > 0 && step < 0 && !S.free) play('payout', how === 'blackjack' ? 1.45 : 1.1);
+}
 async function dealFree() {
   if (busy || !free()) return;
-  S = newHand('free', MIN, shuffled(DECKS)); S.free = true; seen = 1; paid = false; problem = ''; was = new Map(); render();
+  busy = true; cut(); play('shuffle'); render();
+  await shuffleHeard(); busy = false;
+  if (!free()) return render(); // signed in meanwhile
+  S = newHand('free', MIN, shuffled(DECKS)); S.free = true; seen = 1; paid = false; problem = ''; was = new Map(); render(); opening();
   if (S.over) await finish(); else $('#controls [data-move]')?.focus();
 }
 async function deal(bet) {
   if (busy) return; busy = true; problem = ''; store.set(BET, bet);
   const H = newHand(crypto.randomUUID(), bet, shuffled(DECKS));
   store.set(key(), H); // before the bet is taken, so a bet always has its hand
-  render();
-  try { await wallet.stake('blackjack', H.id, bet); }
+  cut(); play('bet'); play('shuffle', .12); render();
+  try { await Promise.all([wallet.stake('blackjack', H.id, bet), shuffleHeard()]); }
   catch (e) { console.warn(e); problem = walletProblem(e); busy = false; return render(); } // if the bet did go through, opening the page again finds the hand
-  S = H; seen = 1; paid = false; was = new Map(); busy = false; render();
+  S = H; seen = 1; paid = false; was = new Map(); busy = false; render(); opening();
   if (S.over) await finish(); else $('#controls [data-move]')?.focus();
 }
 async function move(m) {
@@ -127,13 +143,18 @@ async function move(m) {
     render();
     try { await wallet.stake('blackjack', S.id, staked(S) + cost(S, m)); } catch (e) { console.warn(e); problem = walletProblem(e); busy = false; return render(); }
   }
+  const h = S.hands[S.at], at = S.at, chipsDown = step < 0 && !S.free && cost(S, m);
   act(S, m); if (step >= 0) step++; else if (!S.free) store.set(key(), S);
   busy = false; render();
+  cut(); if (chipsDown) play('bet'); playCards({ hit: 1, double: 1, split: 2 }[m] ?? 0, chipsDown ? .12 : 0);
+  if (bust(h.cards)) play('bust', .25);
+  if (!S.over && S.at !== at) play('turn', .5);
   if (S.over) await finish(); else $(`#controls [data-move="${m}"]:not(:disabled), #controls [data-move]:not(:disabled)`)?.focus();
 }
 async function finish() {
   const mine = S;
-  while (S === mine && seen < S.dealer.length) { await sleep(seen === 1 ? 500 : 750); if (S !== mine) return; seen++; render(); }
+  while (S === mine && seen < S.dealer.length) { await sleep(seen === 1 ? 500 : 750); if (S !== mine) return; seen++; render(); if (seen === 2) play('flip'); else playCards(1); }
+  if (S === mine) ending();
   if (S === mine && step < 0) await settle();
 }
 async function settle() {
@@ -153,9 +174,11 @@ async function open() {
   if (saved?.v === 1 && wallet.state.blackjack?.id === saved.id) { S = saved; seen = 1; paid = false; was = new Map(); render(); if (S.over) await finish(); }
   else { store.clear(key()); render(); }
 }
-function learn() { S = newHand('practice', MIN, practiceShoe()); seen = 1; paid = false; step = 0; problem = ''; was = new Map(); render(); }
-function endLearning() { step = -1; S = null; paid = false; was = new Map(); render(); open(); }
+function learn() { S = newHand('practice', MIN, practiceShoe()); seen = 1; paid = false; step = 0; problem = ''; was = new Map(); render(); cut(); opening(); }
+function endLearning() { cut(); step = -1; S = null; paid = false; was = new Map(); render(); open(); }
 
+const showMuted = () => { const off = !!store.get(MUTED); mute(off); $('#mute').textContent = off ? 'Unmute' : 'Mute'; };
+for (const type of ['click', 'keydown']) document.addEventListener(type, unlock, true);
 document.addEventListener('submit', e => { if (e.target.id !== 'bet') return; e.preventDefault(); deal(Number(new FormData(e.target).get('bet'))); });
 document.addEventListener('input', e => { if (e.target.name === 'bet') showBet(); });
 document.addEventListener('click', e => {
@@ -168,6 +191,7 @@ document.addEventListener('click', e => {
   if ('close' in b.dataset) return b.closest('dialog')?.close();
   switch (b.id) {
     case 'rules-open': return $('#rules').showModal();
+    case 'mute': store.set(MUTED, !store.get(MUTED)); return showMuted();
     case 'learn': return learn();
     case 'fun': return dealFree();
     case 'next': if (step === COACH.length - 1) return endLearning(); step++; render(); $('#controls [data-move]:not(:disabled)')?.focus(); return;
@@ -190,4 +214,4 @@ watchWallet(render);
 watch(() => { if (step < 0 && !(S?.free && free())) { S = null; paid = false; } render(); open(); });
 initSite();
 initPeople({ game: () => 'blackjack', playing: () => step >= 0 || !!S && !paid, hint: 'To invite someone, open a table in <a href="../poker/">Rack Poker</a> or <a href="../tideline/">Tideline</a> first.' });
-render(); open();
+showMuted(); render(); open();

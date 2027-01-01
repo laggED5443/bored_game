@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { shuffled } from '../../../js/cards.js';
 import { newHand, moves, act, cost, total, result, payout, staked, worth, natural, HOLD } from '../engine.js';
 import { practiceShoe, COACH } from '../tutorial.js';
+import { SOUNDS, samples } from '../sound.js';
 
 const R = { A: 12, K: 11, Q: 10, J: 9, T: 8 }, c = (s, suit = 0) => suit * 13 + (R[s] ?? s - 2);
 const play = (cards, ...todo) => { const S = newHand('t', 100, [...cards].map((x, i) => c(x, i % 4)).reverse()); todo.forEach(m => act(S, m)); return S; }; // player, dealer, player, dealer, then draws
@@ -37,4 +38,5 @@ const edge = back / bet; assert(edge > -.035 && edge < .025, `sensible play shou
 
 S = newHand('t', 1000, practiceShoe()); for (const s of COACH) if (s.want) act(S, s.want);
 assert(S.over && ends(S) === 'win', 'the practice hand ends as the coach says');
+for (const [name, sound] of Object.entries(SOUNDS)) { const d = samples(sound); assert(d.every(Number.isFinite) && Math.abs(Math.max(...d.map(Math.abs)) - sound[0]) < .001, `${name} can be heard and is as loud as it should be`); }
 console.log(`Blackjack: ${N} hands, sensible play returns ${(100 * (1 + edge)).toFixed(1)}%`);

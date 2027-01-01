@@ -43,3 +43,5 @@ main{display:flex;flex-direction:column;gap:14px;padding:0 16px 20px;overflow-x:
 main:has(#coach:not([hidden])) .motto{display:none}main:has(#coach:not([hidden])){--card:clamp(68px,min(11vw,10.8vh),124px)}#coach{margin-top:20px}
 /* Cards come out of the shoe */
 @media(prefers-reduced-motion:no-preference) and (min-width:760px){.pc.new{animation-name:shoe}@keyframes shoe{from{transform:translate(28vw,-12vh) rotate(12deg);opacity:0}}}
+/* The first four cards go out one at a time: you, the dealer, you, the dealer. In step with playCards() */
+.opening #dealer .pc.new{animation-delay:.12s}.opening #hands .pc.new:nth-child(2){animation-delay:.24s}.opening #dealer .pc.new:nth-child(2){animation-delay:.36s}
