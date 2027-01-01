@@ -1,7 +1,5 @@
-/* What card tables share: the top bar, cards, the coach and the rules card. */
+/* What card tables share: cards, the coach and the rules card. */
 body{min-height:100vh;display:flex;flex-direction:column}
-header{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:9px 18px;background:var(--foam)}header h1{font-size:25px;font-stretch:75%;font-weight:800;line-height:1}
-nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}
 main{flex:1;min-width:0}
 .pc{display:block;flex:none;width:var(--card,92px)}.pc svg{display:block;width:100%;height:auto;filter:drop-shadow(0 3px 4px #0005)}.pc.small{width:var(--card-small,46px)}
 .pc.glow svg{outline:4px solid var(--gold);outline-offset:-1px;border-radius:9%}.pc.dim{opacity:.45}

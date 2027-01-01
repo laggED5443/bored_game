@@ -45,7 +45,7 @@ Finished Tideline games, with their final shores and scores, are kept in the pla
 
 ## Accounts
 
-Playing needs a free account. People sign in with an email and password, and other players see their username. Quantabucks and finished games are kept in the account and appear wherever that person signs in. Accounts use Firebase Authentication and Firestore, set in `js/config.js`.
+Anyone can look at the front page, but playing needs a free account. People sign in with an email and password, and other players see their username. Quantabucks and finished games are kept in the account and appear wherever that person signs in. Accounts use Firebase Authentication and Firestore, set in `js/config.js`.
 
 To use your own Firebase project: turn on Email/Password sign-in, create a Firestore database, add your site to the authorized domains, and publish `firestore.rules` in the console. Publish the rules again whenever that file changes.
 

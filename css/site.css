@@ -10,12 +10,17 @@ button,input,select{font:inherit;color:inherit}
 a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
 .btn:hover:not(:disabled){background:var(--gold)}
 .btn.main{background:var(--ink);color:#fff}.btn.main:hover{background:var(--deep)}
+/* The header of every game: back, name, balance, then the same menu. Items that can't be used right now are greyed out, or left out on small screens */
+.topbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px;padding:9px 18px;background:var(--foam)}.topbar h1,.topbar .brand{font-size:25px;font-stretch:75%;font-weight:800;line-height:1}
+.topbar nav{margin-left:auto;display:flex;flex-wrap:wrap;gap:8px}.topbar .btn:disabled{opacity:.5;cursor:default}@media(max-width:760px){.topbar nav .btn:disabled{display:none}}
+/* Top left on every game page: one step back, to all games or away from the table */
+.btn.back{display:inline-flex;align-items:center;gap:7px;white-space:nowrap}.back::before{content:"";flex:none;width:8px;height:8px;border:solid;border-width:0 0 2.5px 2.5px;rotate:45deg;margin-left:2px}
 .btn.small{padding:3px 12px;font-size:14px}.btn.quiet{border-color:transparent;text-decoration:underline;background:none}
 dialog{border:0;border-radius:20px;padding:24px 28px;color:var(--ink);background:var(--foam);max-width:min(1060px,94vw);max-height:92vh}
 dialog::backdrop{background:#0d2f3ab3}#modal{max-width:min(760px,94vw)}#modal h2{margin-bottom:10px;font-size:26px;line-height:1.15}#modal p{margin:12px 0 4px}
 .rules-top{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:12px}
 .invite{display:flex;gap:8px}.invite input{flex:1;min-width:0;border:2px solid var(--line);border-radius:8px;padding:4px 10px;background:#fff}
-#account{width:min(440px,94vw)}#account h2{font-size:26px;line-height:1.15}#account p{margin:10px 0}#account p:empty{display:none}#account form{display:grid;gap:12px;margin-top:10px}#account form p{margin:0}#account label{font-weight:650}#account label small{display:block;font-weight:400}
+#account{width:min(440px,94vw)}#account h2{font-size:26px;line-height:1.15}#account p{margin:10px 0}#account p:empty{display:none}#account>.back{margin-bottom:14px}#account form{display:grid;gap:12px;margin-top:10px}#account form p{margin:0}#account label{font-weight:650}#account label small{display:block;font-weight:400}
 #account input{display:block;width:100%;margin:5px 0;height:40px;padding:4px 10px;border:2px solid var(--line);border-radius:8px;background:#fff;font-weight:400}#account form .main{justify-self:start}.links{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}.alert{color:var(--pink);font-weight:650}.said{font-weight:650}
 
 /* Quantabucks */

@@ -94,7 +94,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - **Animations compare the table before and after a redraw**, finding elements by `data-at`. Keep those attributes when changing markup, and respect reduced motion.
 - **Past games must keep opening.** Records hold a `checkState()` table plus the scores it ended with. If a change makes old tables fail that check, bump `v` in `record.js` and keep reading the old form.
 - **`firestore.rules` is the only thing protecting accounts.** The Firebase config is public. Test rule changes with the Firebase emulator, and publish them before pushing code that needs them: a push does not update them.
-- **Playing needs an account.** `requireAccount()` holds the home screen until someone signs in, but never interrupts a game in progress. This is a browser check only: hosts do not verify who joins. Someone already signed in can still play if Firebase is unreachable. Games finished before accounts were required stay in the device list until the person adds them.
+- **Playing needs an account.** The front page is open to everyone. In a game, `requireAccount()` holds the home screen until someone signs in, and opening or joining a table starts with `signedInFirst()`. Signing out at a table that hasn’t started leaves it. It never interrupts a game in progress. This is a browser check only: hosts do not verify who joins. Someone already signed in can still play if Firebase is unreachable. Games finished before accounts were required stay in the device list until the person adds them.
 - Hard must not use hidden cards: `imagine()` deals them out afresh.
 - When rules change, update `rules.js` and `tutorial.js` too.
 
@@ -102,6 +102,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 
 - Give it its own folder, `games/<name>/`, with its own data, engine, UI and tests, and a box in the cupboard: an entry in `GAMES` in `js/home.js` and its colours and lettering in `css/games.css`.
 - Old Tideline invite links look like `/?join=CODE`. The root page sends them on to `games/tideline/`.
+- Every game has the same header, `<header class="topbar">` (styled in `css/site.css`): back, name, balance, then a menu with its tutorial, rules card, past games if it keeps them, who’s online and account. Back is a `.btn.small.back` and goes one step: “All games” (`../../`) normally, or out of the table or game while in one. Disable menu items that can’t be used during a game rather than hiding them.
 - Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games. Poker uses `rack-poker-`, blackjack `blackjack-`.
 - Past games: call `gameHistory('<name>')`, write that game's own version of `record.js`, and add the name to `HISTORIES` in `account.js`, or deleting an account leaves its games behind. The stored fields a list needs (`game`, `at`, `players`, `you`) are the same for every game. Poker and blackjack keep no past games.
 - Share code only once two games need it.

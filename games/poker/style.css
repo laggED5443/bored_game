@@ -3,8 +3,8 @@ body{background:#2c3b44;color:#fff}header,dialog{color:var(--ink)}
 main{display:flex;flex-direction:column}
 /* The lobby. --u sizes the racks to the window. --t sizes text and controls, and never shrinks them. */
 body{--u:max(.72px,min(100vw/1536,100vh/730));--t:clamp(1px,var(--u),1.35px)}
-body:has(#lobby:not([hidden])) header{background:#1e2a31;color:#fff;font-size:calc(var(--t)*15);padding:calc(var(--t)*9) calc(var(--u)*40)}body:has(#lobby:not([hidden])) header h1{font-size:calc(var(--t)*25)}
-body:has(#lobby:not([hidden])) header .btn{background:none;border-color:#7d9098;color:#fff;font-size:calc(var(--t)*14.5);padding:calc(var(--t)*5) calc(var(--t)*14)}body:has(#lobby:not([hidden])) header .btn:hover{background:var(--gold);border-color:var(--gold);color:var(--ink)}
+body:has(#lobby:not([hidden])) header{background:#1e2a31;color:#fff}
+body:has(#lobby:not([hidden])) header .btn{background:none;border-color:#7d9098;color:#fff}body:has(#lobby:not([hidden])) header .btn:hover{background:var(--gold);border-color:var(--gold);color:var(--ink)}
 #lobby{position:relative;isolation:isolate;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;padding:calc(var(--u)*54) 16px calc(var(--u)*18);background:#111a20;font-size:calc(var(--t)*16)}
 .room{position:absolute;z-index:-1;inset:0;overflow:hidden}.room svg{position:absolute;left:0;width:100%}.far{bottom:calc(var(--u)*208);height:calc(var(--u)*300)}.floor{bottom:0;height:calc(var(--u)*210)}
 #lobby .btn{color:var(--ink);min-height:calc(var(--t)*46);padding:0 calc(var(--t)*20);font-weight:700}#lobby .btn.main{background:var(--gold)}#lobby .btn:hover:not(:disabled){background:#fff}

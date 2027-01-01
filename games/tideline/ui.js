@@ -6,7 +6,7 @@ import { PREFIX, hideFrom, checkState, checkTable, checkRequest, checkMoon } fro
 import { gameHistory } from '../../js/history.js';
 import { accountHistory } from '../../js/sync.js';
 import { current as signedIn, watch, remoteGames } from '../../js/account.js';
-import { initAccount, requireAccount, refresh as refreshAccount } from '../../js/account-ui.js';
+import { initAccount, requireAccount, signedInFirst, refresh as refreshAccount } from '../../js/account-ui.js';
 import { initPeople, renderPeople } from '../../js/people-ui.js';
 import { draw, gamePlayed, showBucks } from '../../js/site.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
@@ -305,7 +305,14 @@ function review(id) {
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const quick = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const isLocal = p => !p.bot && !p.remote;
-const openGame = () => { $('#home').hidden = true; $('#game').hidden = false; $('#quit').textContent = past ? 'Back to past games' : 'Leave game'; window.scrollTo(0, 0); render(); };
+// The header is the same everywhere. What can't be used during a game, or at a table, is greyed out.
+function topBar() {
+  const game = !$('#game').hidden, table = !game && !!(lobby || visit);
+  document.body.classList.toggle('playing', game);
+  $('#leave-site').hidden = game || table; $('#again').hidden = !table; $('#quit').hidden = $('.brand').hidden = $('#tide').hidden = !game;
+  $('#learn').disabled = $('#past').disabled = game || table; $('#account-open').disabled = game;
+}
+const openGame = () => { $('#home').hidden = true; $('#game').hidden = false; topBar(); $('#quit').textContent = past ? 'Past games' : 'Leave game'; window.scrollTo(0, 0); render(); };
 
 const pickHTML = (req, hand) => `<h2>${esc(req.prompt)}</h2><div class="picks">${req.options.map(o => `<button class="btn" data-v="${o.key}">${req.type === 'start' ? foodIcon(o.key.at(-1)) + ' ' : ''}${esc(o.label)}${o.detail ? `<small>${esc(o.detail)}</small>` : ''}</button>`).join('')}</div>
   <p>Your opening hand:</p><div class="cards">${hand.map(id => cardHTML(id)).join('')}</div>`;
@@ -383,13 +390,14 @@ function home() {
   seats = seats.map(s => s?.kind === 'friend' ? null : s); if (!seats.some((s, i) => i && s)) seats[1] = newBot();
   if (location.search) history.replaceState(null, '', location.pathname);
   S = null; past = null; wait = null; thinking = null; step = -1; pin = null; resetMotion(); renderHome();
-  $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true; requireAccount();
+  $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true; topBar(); requireAccount();
 }
 
 /* ---------- online: hosting ---------- */
 const canHandOver = seat => `<button class="btn small" data-handover="${seat}">Let the computer play</button>`;
 const tokens = () => Object.fromEntries([...net.seats].map(([i, x]) => [i, x.token]));
 function openRoom(room, at, saved = null) {
+  if (!signedInFirst()) return;
   lobby = { S: saved, status: 'connecting' };
   const own = net = hostRoom({ prefix: PREFIX, room, seats: at, resuming: !!saved, table: you => ({ seats: atTable(), you }),
     onStatus: (s, why) => { if (lobby && net === own) { lobby.status = s; lobby.why = why; renderHome(); } },
@@ -420,6 +428,7 @@ function handOver(seat) {
 /* ---------- online: joining ---------- */
 // sit: take a seat at once, or show the table first.
 function join(room, name, sit) {
+  if (!signedInFirst()) return;
   guest?.close();
   const mine = ++session; step = -1; S = null; wait = null; visit = { room, seats: [], you: null, text: '' };
   const waiting = text => { visit.text = text; renderHome(); };
@@ -491,15 +500,15 @@ function atTable() {
 const put = (el, k, v) => { if (el[k] !== v) el[k] = v; }; // leaves unchanged text alone, so it isn't read out again
 function renderHome() {
   $('#resume').hidden = !store.get(); showHasPast(); renderPeople();
-  $('#home').classList.toggle('busy', !!(lobby || visit));
+  $('#home').classList.toggle('busy', !!(lobby || visit)); topBar();
   const t = visit?.seats ?? atTable(), here = document.activeElement?.closest('#table') && document.activeElement.id;
   $('#table').innerHTML = tableHTML(t, visit ? visit.you : t.findIndex(s => s?.kind === 'host'), visit ? 'guest' : lobby?.S ? 'resume' : 'edit', signedIn()?.name || 'Guest');
   if (here) (document.getElementById(here) || $(`#table [id^="${here.replace(/[^-]*$/, '')}"]`) || $('#table button') || $('#again')).focus();
   const missing = t.filter(s => s?.kind === 'open' || s?.kind === 'away').length, count = t.filter(Boolean).length;
   const begin = $('#begin'); begin.hidden = !!visit; begin.disabled = !!missing || count < 2;
   put(begin, 'textContent', missing ? `Waiting for ${missing}` : lobby?.S ? 'Carry on' : 'Start game');
-  $('#invite').hidden = !lobby; $('#join').hidden = !!(lobby || visit); $('#again').hidden = !(visit || lobby?.S);
-  put($('#again'), 'textContent', visit && visit.you === null ? 'Not now' : 'Leave');
+  $('#invite').hidden = !lobby; $('#join').hidden = !!(lobby || visit);
+  put($('#again'), 'textContent', lobby && !lobby.S ? 'Close table' : 'Leave table');
   if (lobby) put($('#link'), 'value', `${location.origin}${location.pathname}?join=${net.room}`);
   const local = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
   put($('#table-status'), 'textContent', visit ? visit.text : !lobby ? (count < 2 ? 'Invite a friend or add a computer to play.' : '')
@@ -511,6 +520,7 @@ function copyLink() {
   navigator.clipboard?.writeText($('#link').value).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 2000); }, pick) ?? pick();
 }
 function setSeat(what, i, copy = true) {
+  if (what === 'invite' && !signedInFirst()) return;
   if (what === 'sit') { if (guest && visit) { visit.text = 'Sitting down…'; guest.sit(); renderHome(); } return; }
   if (lobby?.S) { if (what === 'bot') handOver(i); return; }
   if (what === 'level') { const s = seats[i]; s.level = LEVELS[(LEVELS.indexOf(s.level) + 1) % 3]; }
@@ -601,7 +611,7 @@ const enter = () => { // from an invite link, once signed in: back into a seat t
   const me = invited && location.search && !S && !guest && !lobby && signedIn()?.name;
   if (me) { const had = seatName.get(invited); join(invited, had || me, !!had); }
 };
-watch(me => { useAccount(me); renderHome(); net?.showTable(); enter(); });
+watch(me => { useAccount(me); if (!me && (lobby || visit)) home(); renderHome(); net?.showTable(); enter(); });
 useAccount(signedIn());
 initAccount({
   extra: adoptHTML, playing: () => !!(S || guest || lobby), invited: () => !!(invited && location.search),

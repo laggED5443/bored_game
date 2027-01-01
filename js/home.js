@@ -50,6 +50,8 @@ $('#shelves').addEventListener('click', e => {
   const others = GAMES.filter(g => g !== out);
   choose(others[Math.floor(Math.random() * others.length)], 'That one. Whatever.');
 });
+// The slot, because the first click lifts the box and the second can land just under it.
+$('#shelves').addEventListener('dblclick', e => { const b = e.target.closest('.slot')?.querySelector('.spine'); if (b) location.href = `games/${b.dataset.game}/`; });
 pull(GAMES[0]);
 
 function paint(w) {
@@ -57,5 +59,5 @@ function paint(w) {
   draw($('#daily'), !w ? '&nbsp;' : claimed(w) ? `You’ve collected today’s ${money(DAILY)} Quantabucks.` : `Finish any game today to add ${money(DAILY)} Quantabucks to the jar.`);
 }
 watchWallet(paint); paint(wallet.state);
-initSite();
+initSite({ required: false }); // anyone may look at the shelf. Each game asks for an account itself
 initPeople();

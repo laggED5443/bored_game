@@ -3,7 +3,7 @@
 import { initSite, $, esc, draw, toast, gamePlayed } from '../../js/site.js';
 import { initPeople } from '../../js/people-ui.js';
 import { current, watch } from '../../js/account.js';
-import { requireAccount } from '../../js/account-ui.js';
+import { requireAccount, signedInFirst } from '../../js/account-ui.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
 import { cardHTML, suitMark, SUITS } from '../../js/cards.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName } from '../../js/rooms.js';
@@ -61,6 +61,7 @@ const save = () => { if (mode === 'host' && net) store.set({ v: 1, room, S: T.S,
 let hostSeat = false, myName = '';
 const viewFor = you => view(T.S, you, { left: T.left(), going: T.going(), closing: T.closing(), here: i => i === 0 || !!net?.here(i) });
 function host(saved = null) {
+  if (!signedInFirst()) return;
   const mine = ++gone; mode = 'host'; lost = ''; room = saved?.room ?? newRoom(); status = 'connecting'; counted = saved?.S.hand ?? 0;
   hostSeat = saved ? saved.hosting : true; myName = saved?.me ?? cleanName(current().name);
   const S = saved?.S ?? newTable(STAKES[stake]), seats = new Map(Array.from({ length: SEATS - 1 }, (_, i) => [i + 1, {}])); for (const [i, s] of saved?.seats ?? []) seats.set(i, s);
@@ -77,6 +78,7 @@ function host(saved = null) {
   T.refresh();
 }
 async function openTable() {
+  if (!signedInFirst()) return;
   if (busy) return; busy = true; problem = ''; paint(); const s = STAKES[stake], at = newRoom();
   try { await wallet.stake('poker', at, s.buyin); } catch (e) { console.warn(e); problem = walletProblem(e); busy = false; return paint(); }
   busy = false; host({ room: at, S: newTable(s), seats: [], hosting: true, going: false });
@@ -93,6 +95,7 @@ async function sit() {
 
 /* ---------- joining ---------- */
 async function join(at) {
+  if (!signedInFirst()) return;
   const mine = ++gone; mode = 'guest'; room = at; V = null; stack = null; lost = 'Finding the table…'; problem = ''; busy = false; counted = 0; paint();
   history.replaceState(null, '', `${location.pathname}?join=${at}`);
   try { await wallet.open(); } catch (e) { console.warn(e); if (mine === gone) { home(); problem = walletProblem(e); paint(); } return; }
@@ -212,7 +215,7 @@ function actHTML(me) {
 }
 function paint() {
   const table = !!mode && !!V; $('#lobby').hidden = table; $('#felt').hidden = !table;
-  $('#leave').hidden = !mode; $('#learn').hidden = $('#account-open').hidden = $('#leave-site').hidden = !!mode; $('#leave').textContent = mode === 'learn' ? 'End practice' : mode === 'host' ? 'Close table' : 'Leave table';
+  $('#leave').hidden = !mode; $('#leave-site').hidden = $('#learn').disabled = $('#account-open').disabled = !!mode; $('#leave').textContent = mode === 'learn' ? 'End practice' : mode === 'host' ? 'Close table' : 'Leave table';
   if (!table) return paintLobby();
   const me = V.you === null ? null : V.players[V.you], base = V.you ?? 0;
   const around = Array.from({ length: SEATS }, (_, k) => (base + k) % SEATS).filter(i => i !== V.you).slice(0, mode === 'learn' ? 2 : SEATS);
