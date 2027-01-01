@@ -17,6 +17,7 @@ let seen = 1;         // dealer cards turned over so far
 let paid = false;     // whether a finished hand has been settled
 let step = -1;        // tutorial step, -1 when off
 let was = new Map();  // how many cards each hand had at the last drawing, so only new ones move
+const free = () => !current()?.name; // signed out: hands are for fun, with no bet, no wallet and nothing stored
 const showing = () => S?.over && seen >= S.dealer.length;
 
 function fan(id, cards) {
@@ -27,11 +28,12 @@ const count = cards => { const t = total(cards); return `<b>${t.n}</b>`; };
 const WORDS = { bust: 'Over 21', blackjack: 'Blackjack', win: 'Win', push: 'Tie, bet returned', lose: 'Lost' };
 function headline() {
   if (problem) return problem;
-  if (!S) return wallet.state ? held() ? 'You left a hand open on another device.' : 'Place your bet.' : current()?.name ? 'Getting your Quantabucks…' : '';
+  if (!S) return wallet.state ? held() ? 'You left a hand open on another device.' : 'Place your bet.' : current()?.name ? 'Getting your Quantabucks…' : 'Play for fun, or sign in to bet.';
   if (!S.over) return S.hands.length > 1 ? `Hand ${S.at + 1} of ${S.hands.length}: your move.` : 'Your move.';
   if (!showing()) return 'The dealer plays…';
   const gain = payout(S) - staked(S), one = S.hands.length === 1 ? result(S, S.hands[0]).how : '';
   if (step >= 0) return gain > 0 ? 'You win.' : 'The dealer wins.';
+  if (S.free) return gain > 0 ? one === 'blackjack' ? 'Blackjack! You win.' : 'You win.' : gain < 0 ? one === 'bust' ? 'Over 21. You lose.' : 'You lose.' : one === 'push' ? 'A tie.' : 'You come out even.';
   return one === 'push' ? 'A tie. Your bet comes back.' : gain > 0 ? `${one === 'blackjack' ? 'Blackjack! ' : ''}You win ${money(gain)}.` : gain < 0 ? `${one === 'bust' ? 'Over 21. ' : ''}You lose ${money(-gain)}.` : 'You come out even.';
 }
 const held = () => wallet.state?.blackjack && wallet.state.blackjack.id !== S?.id ? wallet.state.blackjack : null;
@@ -39,14 +41,15 @@ function render() {
   const dealt = S ? S.dealer.map((c, i) => i < seen ? c : null) : [];
   draw($('#dealer'), `<div class="hand">${fan('d' + seen, dealt)}<p class="count">${S ? `${count(S.dealer.slice(0, seen))}Dealer` : 'Dealer'}</p></div>`);
   $('#hands').classList.toggle('split', (S?.hands.length ?? 0) > 1);
-  draw($('#hands'), (S?.hands ?? [{ cards: [] }]).map((h, i) => `<div class="hand ${!S || S.over ? '' : i === S.at ? 'on' : 'wait'}">${fan('h' + i, h.cards)}<p class="count">${S ? `${count(h.cards)}${showing() ? WORDS[result(S, h).how] : natural(S, h) ? 'Blackjack' : step >= 0 ? 'You' : `Bet ${money(h.bet)}`}` : 'You'}</p></div>`).join(''));
+  draw($('#hands'), (S?.hands ?? [{ cards: [] }]).map((h, i) => `<div class="hand ${!S || S.over ? '' : i === S.at ? 'on' : 'wait'}">${fan('h' + i, h.cards)}<p class="count">${S ? `${count(h.cards)}${showing() ? S.free && result(S, h).how === 'push' ? 'Tie' : WORDS[result(S, h).how] : natural(S, h) ? 'Blackjack' : step >= 0 || S.free ? 'You' : `Bet ${money(h.bet)}`}` : 'You'}</p></div>`).join(''));
   draw($('#say'), headline());
   const broke = wallet.state && !S && wallet.state.balance < MIN;
   let html = '';
-  if (S && !S.over) html = [['hit', 'Hit'], ['stand', 'Stand'], ['double', 'Double'], ['split', 'Split']].filter(([m]) => moves(S).includes(m)).map(([m, l]) => `<button class="btn ${m === 'hit' || m === 'stand' ? 'main' : ''}" data-move="${m}" ${busy || step >= 0 && COACH[step].want !== m || step < 0 && cost(S, m) > (wallet.state?.balance ?? 0) ? 'disabled' : ''}>${l}</button>`).join('');
+  if (S && !S.over) html = [['hit', 'Hit'], ['stand', 'Stand'], ['double', 'Double'], ['split', 'Split']].filter(([m]) => moves(S).includes(m)).map(([m, l]) => `<button class="btn ${m === 'hit' || m === 'stand' ? 'main' : ''}" data-move="${m}" ${busy || step >= 0 && COACH[step].want !== m || step < 0 && !S.free && cost(S, m) > (wallet.state?.balance ?? 0) ? 'disabled' : ''}>${l}</button>`).join('');
   else if (S && !showing()) html = '';
   else if (S && step < 0 && !paid) html = problem ? '<button class="btn main" id="retry">Try again</button>' : '';
   else if (step >= 0) html = '';
+  else if (free()) html = '<button class="btn main" id="fun">Deal</button><button class="btn" data-sign-in>Sign in to bet Quantabucks</button>';
   else if (held()) html = `<button class="btn main" id="giveup">Give up that ${money(held().amount)} bet and play here</button>`;
   else if (broke) html = '<p>You’re out of Quantabucks. Finish a game of <a href="../tideline/" style="color:inherit">Tideline</a> to collect today’s 100,000, if you haven’t yet.</p>';
   else if (wallet.state) { const bet = Math.min(store.get(BET) ?? 1000, Math.floor(wallet.state.balance / MIN) * MIN); html = `<form id="bet"><button type="button" class="btn" data-chip="half">Half</button><label>Bet<input name="bet" type="number" inputmode="numeric" required min="${MIN}" step="${MIN}" max="${Math.floor(wallet.state.balance / MIN) * MIN}" value="${bet}"></label><button type="button" class="btn" data-chip="double">Double it</button><button type="button" class="btn" data-chip="all">All in</button><button class="btn main" type="submit" ${busy ? 'disabled' : ''}>Deal</button></form>`; }
@@ -56,6 +59,11 @@ function render() {
   if (c) draw($('#coach'), `<h3>${c.title}</h3><p>${c.text}</p><div>${c.want ? '' : `<button class="btn small main" id="next">${step === COACH.length - 1 ? 'Play for real' : 'Next'}</button>`}${step === COACH.length - 1 ? '' : '<button class="btn small quiet" id="skip">End practice</button>'}</div>`);
 }
 
+async function dealFree() {
+  if (busy || !free()) return;
+  S = newHand('free', MIN, shuffled(DECKS)); S.free = true; seen = 1; paid = false; problem = ''; was = new Map(); render();
+  if (S.over) await finish(); else $('#controls [data-move]')?.focus();
+}
 async function deal(bet) {
   if (busy) return; busy = true; problem = ''; store.set(BET, bet);
   const H = newHand(crypto.randomUUID(), bet, shuffled(DECKS));
@@ -68,11 +76,11 @@ async function deal(bet) {
 }
 async function move(m) {
   if (busy || !S || !moves(S).includes(m)) return; busy = true; problem = '';
-  if (step < 0 && cost(S, m)) {
+  if (step < 0 && !S.free && cost(S, m)) {
     render();
     try { await wallet.stake('blackjack', S.id, staked(S) + cost(S, m)); } catch (e) { console.warn(e); problem = walletProblem(e); busy = false; return render(); }
   }
-  act(S, m); if (step < 0) store.set(key(), S); else step++;
+  act(S, m); if (step >= 0) step++; else if (!S.free) store.set(key(), S);
   busy = false; render();
   if (S.over) await finish(); else $(`#controls [data-move="${m}"]:not(:disabled), #controls [data-move]:not(:disabled)`)?.focus();
 }
@@ -83,6 +91,7 @@ async function finish() {
 }
 async function settle() {
   problem = '';
+  if (S.free) { paid = true; render(); $('#controls .main')?.focus(); return; }
   // A reload in the middle of doubling can leave more staked than the hand knows about. That part comes back.
   const extra = Math.max(0, (wallet.state?.blackjack?.id === S.id ? wallet.state.blackjack.amount : 0) - staked(S));
   try { await wallet.settle('blackjack', S.id, payout(S) + extra); } catch (e) { console.warn(e); problem = `Your result isn’t saved yet. ${walletProblem(e)}`; return render(); }
@@ -112,6 +121,7 @@ document.addEventListener('click', e => {
   switch (b.id) {
     case 'rules-open': return $('#rules').showModal();
     case 'learn': return learn();
+    case 'fun': return dealFree();
     case 'next': if (step === COACH.length - 1) return endLearning(); step++; render(); $('#controls [data-move]:not(:disabled)')?.focus(); return;
     case 'skip': return endLearning();
     case 'retry': return settle();
@@ -128,7 +138,7 @@ $('#rules').innerHTML = `<div class="rules-top"><h2 id="rules-h">How to play bla
   <h3>The cards</h3><p>${DECKS} decks, shuffled afresh for every hand. Suits don’t matter here.</p><p class="suits">${SUITS.map((s, i) => `<span>${suitMark(i)} ${s.name}</span>`).join('')}</p>
   <p>Bets go in steps of ${MIN} Quantabucks. They are play money and can’t be bought or cashed in.</p>`;
 watchWallet(render);
-watch(() => { if (step < 0) { S = null; paid = false; } render(); open(); });
-initSite({ playing: () => step >= 0 });
+watch(() => { if (step < 0 && !(S?.free && free())) { S = null; paid = false; } render(); open(); });
+initSite();
 initPeople({ game: () => 'blackjack', playing: () => step >= 0 || !!S && !paid, hint: 'To invite someone, open a table in <a href="../poker/">Rack Poker</a> or <a href="../tideline/">Tideline</a> first.' });
 render(); open();

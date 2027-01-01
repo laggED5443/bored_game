@@ -20,7 +20,7 @@ dialog{border:0;border-radius:20px;padding:24px 28px;color:var(--ink);background
 dialog::backdrop{background:#0d2f3ab3}#modal{max-width:min(760px,94vw)}#modal h2{margin-bottom:10px;font-size:26px;line-height:1.15}#modal p{margin:12px 0 4px}
 .rules-top{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:12px}
 .invite{display:flex;gap:8px}.invite input{flex:1;min-width:0;border:2px solid var(--line);border-radius:8px;padding:4px 10px;background:#fff}
-#account{width:min(440px,94vw)}#account h2{font-size:26px;line-height:1.15}#account p{margin:10px 0}#account p:empty{display:none}#account>.back{margin-bottom:14px}#account form{display:grid;gap:12px;margin-top:10px}#account form p{margin:0}#account label{font-weight:650}#account label small{display:block;font-weight:400}
+#account{width:min(440px,94vw)}#account h2{font-size:26px;line-height:1.15}#account p{margin:10px 0}#account p:empty{display:none}#account form{display:grid;gap:12px;margin-top:10px}#account form p{margin:0}#account label{font-weight:650}#account label small{display:block;font-weight:400}
 #account input{display:block;width:100%;margin:5px 0;height:40px;padding:4px 10px;border:2px solid var(--line);border-radius:8px;background:#fff;font-weight:400}#account form .main{justify-self:start}.links{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}.alert{color:var(--pink);font-weight:650}.said{font-weight:650}
 
 /* Quantabucks */

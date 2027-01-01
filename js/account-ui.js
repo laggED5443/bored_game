@@ -1,4 +1,4 @@
-// The account dialog and its button. Playing needs an account, so on a game's page the dialog opens by itself without one, and stays.
+// The account dialog and its button. Only playing with other people and Quantabucks need an account.
 // Shared by every game on the site.
 import * as account from './account.js';
 
@@ -23,16 +23,15 @@ const to = (view, text) => `<button type="button" class="btn small quiet" data-v
 let view = '', hooks = {};
 const FORMS = {
   signin: { title: 'Sign in', body: () => email + now(), go: 'Sign in', links: to('signup', 'Create an account') + to('forgot', 'Forgot password'), run: d => account.signIn(d.email, d.password) },
-  signup: { title: 'Create an account', body: () => `<p>${hooks.invited() ? '<b>A friend invited you to a game.</b> Create a free account to join it.' : 'You need a free account to play. It starts you with 1,000,000 Quantabucks and keeps your finished games on every device you use.'}</p>${username}${email}${fresh()}<p><small>We store your username, email, Quantabucks and finished games, including the names of people you played with, using Google’s Firebase service. Other players can see when you were last here, unless you hide it under “Who’s online”. You can delete them here at any time.</small></p>`,
+  signup: { title: 'Create an account', body: () => `<p>${hooks.invited() ? '<b>A friend invited you to a game.</b> Create a free account to join it.' : 'A free account lets you play with other people. It starts you with 1,000,000 Quantabucks and keeps your finished games on every device you use.'}</p>${username}${email}${fresh()}<p><small>We store your username, email, Quantabucks and finished games, including the names of people you played with, using Google’s Firebase service. Other players can see when you were last here, unless you hide it under “Who’s online”. You can delete them here at any time.</small></p>`,
     go: 'Create account', links: to('signin', 'I already have an account'), run: d => account.signUp(d.name, d.email, d.next) },
   forgot: { title: 'Reset your password', body: () => email, go: 'Send reset link', links: to('signin', 'Back'), run: async d => { await account.forgot(d.email); show('signin', 'If that email has an account, a reset link is on its way. Check your spam folder too.'); return true; } },
   name: { title: 'Choose a username', body: () => username, go: 'Save username', links: '<button type="button" class="btn small quiet" data-out>Sign out</button>', run: d => account.chooseName(d.name) },
   password: { title: 'Change password', body: () => now('Current password') + fresh('New password'), go: 'Change password', links: to('home', 'Back'), run: async d => { await account.changePassword(d.password, d.next); show('home', 'Your password is changed.'); return true; } },
   remove: { title: 'Delete your account', body: () => `<p>This deletes your username, email, Quantabucks and past games for good. Games other people finished with you stay in their own lists.</p>${now()}`, go: 'Delete account for good', links: to('home', 'Back'), run: async d => { await account.deleteAccount(d.password); hooks.forget(); show('signup', 'Your account is deleted.'); return true; } },
 };
-const needed = () => !account.current()?.name, held = () => needed() && hooks.required; // held: the card can't be closed
-const back = document.querySelector('a.back'); // only game pages have one
-const top = title => `${held() && back ? `<a class="btn small back" href="${esc(back.href)}">All games</a>` : ''}<div class="rules-top"><h2>${title}</h2>${held() ? '' : '<button type="button" class="btn small" data-close>Close</button>'}</div>`;
+const needed = () => !account.current()?.name;
+const top = title => `<div class="rules-top"><h2>${title}</h2><button type="button" class="btn small" data-close>Close</button></div>`;
 function show(next, note = '') {
   view = next; const me = account.current(), f = FORMS[view], said = `<p class="said" role="status">${esc(note)}</p>`;
   if (f) {
@@ -48,30 +47,22 @@ function show(next, note = '') {
   }).catch(e => { const el = box.querySelector('#account-email'); if (el) el.textContent = why(e); });
 }
 const start = () => { const me = account.current(); return !me ? 'signup' : me.name ? 'home' : 'name'; };
-function open() { show(start()); box.showModal(); box.querySelector('input')?.focus(); account.load().catch(() => {}); } // the first field, not the link above it
+function open() { show(start()); box.showModal(); box.querySelector('input')?.focus(); account.load().catch(() => {}); } // the first field, not Close
 export function refresh(note) { if (box.open && view === 'home') show(start(), note); }
-// Asks for an account whenever there is none, but never interrupts a game: that waits until the player is back home.
-export function requireAccount() {
-  if (!held() || box.open || hooks.playing()) return;
-  open();
-}
 // For anything played with other people: whether someone is signed in. If not, asks them to.
 export function signedInFirst() { if (needed() && !box.open) open(); return !needed(); }
 const signedInNow = () => { if (hooks.extra()) show('home'); else box.close(); }; // stays only if there are games to add
 const label = () => { opener.textContent = account.current()?.name ? `Account: ${account.current().name}` : account.current() ? 'Finish signing up' : 'Sign in'; };
 
 // extra(): HTML for the signed-in view. flush(): sends unsent games, giving how many are left. forget(): drops this device's copy.
-// required: false on a page where nothing is played, so the card only opens when asked for.
-// playing(): whether a game is on screen. invited(): whether the page was opened from an invite link.
+// invited(): whether the page was opened from an invite link.
 export function initAccount(h) {
-  hooks = { required: true, ...h }; label();
-  account.watch(() => { label(); if (!box.open) requireAccount(); else if (!box.querySelector('[data-busy]')) needed() ? show(start()) : signedInNow(); });
+  hooks = h; label();
+  account.watch(() => { label(); if (box.open && !box.querySelector('[data-busy]')) needed() ? show(start()) : signedInNow(); });
   if (account.current()) account.load().catch(console.error);
-  requireAccount();
+  if (h.invited()) signedInFirst();
 }
-opener.addEventListener('click', open);
-box.addEventListener('cancel', e => { if (held()) e.preventDefault(); });
-box.addEventListener('close', requireAccount); // browsers let a second Escape through
+document.addEventListener('click', e => { if (e.target.closest('#account-open, [data-sign-in]')) open(); });
 box.addEventListener('submit', async e => {
   e.preventDefault(); const f = FORMS[view], b = e.target.querySelector('[type=submit]'), alert = box.querySelector('.alert'); if (b.disabled) return;
   const d = Object.fromEntries(new FormData(e.target)); for (const k of ['name', 'email']) if (d[k]) d[k] = d[k].trim();

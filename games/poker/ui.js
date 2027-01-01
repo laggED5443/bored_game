@@ -3,7 +3,7 @@
 import { initSite, $, esc, draw, toast, gamePlayed } from '../../js/site.js';
 import { initPeople } from '../../js/people-ui.js';
 import { current, watch } from '../../js/account.js';
-import { requireAccount, signedInFirst } from '../../js/account-ui.js';
+import { signedInFirst } from '../../js/account-ui.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
 import { cardHTML, suitMark, SUITS } from '../../js/cards.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName } from '../../js/rooms.js';
@@ -125,7 +125,7 @@ async function join(at) {
 function home(said = '') {
   gone++; T?.stop(); guest?.close(); mode = null; T = net = guest = V = null; stack = null; lost = problem = ''; busy = false; want = null; room = '';
   if (location.search) history.replaceState(null, '', location.pathname);
-  if (said) toast(said); paint(); requireAccount();
+  if (said) toast(said); paint();
 }
 function end(title, text = '') { home(); modal(`<h2>${esc(title)}</h2>${text ? `<p>${esc(text)}</p>` : ''}<p><button class="btn main" data-close>Back to the lobby</button></p>`); }
 function modal(html) { const m = $('#modal'); m.innerHTML = html; if (!m.open) m.showModal(); }
@@ -163,7 +163,7 @@ function rackHTML(s, i, short) {
 }
 function lobbyHTML() {
   const w = wallet.state, saved = w && store.get(), held = w?.poker, problems = problem ? `<p class="problem" role="alert">${esc(problem)}</p>` : '';
-  if (!current()?.name) return note('Rack Poker', '<p>Sign in to play.</p>');
+  if (!current()?.name) return note('Rack Poker', '<p>Sign in to play with other people. You can play a practice hand without an account.</p><p><button class="btn main" data-sign-in>Sign in</button><button class="btn" id="practise">Practice hand</button></p>');
   if (!w) return note(problem ? 'Your Quantabucks didn’t load' : 'Getting your Quantabucks…', `${problems}${problem ? '<p><button class="btn main" id="reopen">Try again</button></p>' : ''}`);
   if (saved?.v === 1 && (held?.id === saved.room || !saved.hosting && !held)) return note('Your table is still open', `${problems}<p>${saved.hosting ? `You have ${money(held.amount)} chips on it. ` : ''}Friends who still have the page open come back by themselves.</p><p><button class="btn main" id="resume">Go back to it</button><button class="btn" id="discard">Close it${saved.hosting ? ' and take my chips' : ''}</button></p>`);
   if (held) return note('You left chips on a table', `${problems}<p>${money(held.amount)} chips are still at your last table.</p><p><button class="btn main" id="rejoin">Go back to it</button><button class="btn" id="cash">Take them home</button></p>`);
@@ -264,7 +264,7 @@ document.addEventListener('click', async e => {
     case 'begin': return T.start();
     case 'leave': return askLeave();
     case 'leave-sure': return leave();
-    case 'learn': return learn();
+    case 'learn': case 'practise': return learn();
     case 'practised': return home();
     case 'rules-open': return $('#rules').showModal();
     case 'reopen': return start();
@@ -298,7 +298,7 @@ async function start() {
 }
 watchWallet(() => paint());
 watch(me => { if (!me && mode && mode !== 'learn') { stack = null; home(); } start(); });
-initSite({ playing: () => !!mode, invited: () => !!askedRoom() });
+initSite({ invited: () => !!askedRoom() });
 initPeople({ game: () => mode && mode !== 'learn' ? 'poker' : '', playing: () => !!mode, table: () => V && !lost && !V.closing && (mode === 'host' || mode === 'guest') ? { game: 'poker', room } : null, hint: 'Open a table first, then invite people from here.' });
 paint(); start();
 addEventListener('beforeunload', e => { if (mode === 'host' && V?.players.some((p, i) => p && i) || mode && mode !== 'learn' && inPlay()) e.preventDefault(); });

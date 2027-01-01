@@ -59,5 +59,5 @@ function paint(w) {
   draw($('#daily'), !w ? '&nbsp;' : claimed(w) ? `You’ve collected today’s ${money(DAILY)} Quantabucks.` : `Finish any game today to add ${money(DAILY)} Quantabucks to the jar.`);
 }
 watchWallet(paint); paint(wallet.state);
-initSite({ required: false }); // anyone may look at the shelf. Each game asks for an account itself
+initSite();
 initPeople();

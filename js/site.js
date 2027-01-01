@@ -29,12 +29,12 @@ export function showBucks() {
   watch(open); open();
 }
 // For pages without past games of their own: signing out there still uploads and clears every game's list.
-export function initSite({ playing = () => false, invited = () => false, required = true } = {}) {
+export function initSite({ invited = () => false } = {}) {
   let uid = current()?.uid;
   const lists = () => uid ? HISTORIES.map(g => accountHistory(g, uid, remoteGames(g, uid))) : [];
   watch(me => { if (me) uid = me.uid; });
   showBucks();
-  initAccount({ extra: () => '', playing, invited, required,
+  initAccount({ extra: () => '', invited,
     flush: async () => { let left = 0; for (const h of lists()) { if (h.waiting()) await h.sync(); left += h.waiting(); } return left; },
     forget: () => { lists().forEach(h => h.clear()); uid = null; } });
 }

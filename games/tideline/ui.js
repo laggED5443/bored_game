@@ -6,7 +6,7 @@ import { PREFIX, hideFrom, checkState, checkTable, checkRequest, checkMoon } fro
 import { gameHistory } from '../../js/history.js';
 import { accountHistory } from '../../js/sync.js';
 import { current as signedIn, watch, remoteGames } from '../../js/account.js';
-import { initAccount, requireAccount, signedInFirst, refresh as refreshAccount } from '../../js/account-ui.js';
+import { initAccount, signedInFirst, refresh as refreshAccount } from '../../js/account-ui.js';
 import { initPeople, renderPeople } from '../../js/people-ui.js';
 import { draw, gamePlayed, showBucks } from '../../js/site.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
@@ -390,7 +390,7 @@ function home() {
   seats = seats.map(s => s?.kind === 'friend' ? null : s); if (!seats.some((s, i) => i && s)) seats[1] = newBot();
   if (location.search) history.replaceState(null, '', location.pathname);
   S = null; past = null; wait = null; thinking = null; step = -1; pin = null; resetMotion(); renderHome();
-  $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true; topBar(); requireAccount();
+  $('#modal').close(); $('#game').hidden = true; $('#home').hidden = false; $('#coach').hidden = true; topBar();
 }
 
 /* ---------- online: hosting ---------- */
@@ -614,7 +614,7 @@ const enter = () => { // from an invite link, once signed in: back into a seat t
 watch(me => { useAccount(me); if (!me && (lobby || visit)) home(); renderHome(); net?.showTable(); enter(); });
 useAccount(signedIn());
 initAccount({
-  extra: adoptHTML, playing: () => !!(S || guest || lobby), invited: () => !!(invited && location.search),
+  extra: adoptHTML, invited: () => !!(invited && location.search),
   flush: async () => { await pastGames.sync?.(); return pastGames.waiting?.() ?? 0; },
   forget: () => { leaving?.clear(); leaving = null; renderHome(); },
 });
