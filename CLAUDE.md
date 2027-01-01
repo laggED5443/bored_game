@@ -21,7 +21,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 
 | File | Role |
 |---|---|
-| `js/home.js`, `css/games.css` | The page for choosing a game |
+| `js/home.js`, `css/games.css` | The page for choosing a game: a cupboard of boxes, and the one you pulled out |
 | `js/site.js` | Start-up for a page (`initSite`), the balance, messages, `gamePlayed()` |
 | `js/wallet.js` | Quantabucks: bets, payouts, the daily bonus |
 | `js/cards.js` | The 52-card server rack deck, its art and shuffling |
@@ -100,7 +100,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 
 ## Adding another game
 
-- Give it its own folder, `games/<name>/`, with its own data, engine, UI and tests, and a band in the root `index.html`.
+- Give it its own folder, `games/<name>/`, with its own data, engine, UI and tests, and a box in the cupboard: an entry in `GAMES` in `js/home.js` and its colours and lettering in `css/games.css`.
 - Old Tideline invite links look like `/?join=CODE`. The root page sends them on to `games/tideline/`.
 - Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games. Poker uses `rack-poker-`, blackjack `blackjack-`.
 - Past games: call `gameHistory('<name>')`, write that game's own version of `record.js`, and add the name to `HISTORIES` in `account.js`, or deleting an account leaves its games behind. The stored fields a list needs (`game`, `at`, `players`, `you`) are the same for every game. Poker and blackjack keep no past games.
