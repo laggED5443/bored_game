@@ -33,9 +33,10 @@ export async function beat(hidden, game, first) {
   await F.writeBatch(db).delete(spot(F, db, !hidden, me.uid)).set(ref, { name: me.name, game, at: F.serverTimestamp() }).commit();
   if (first) { const d = await F.getDoc(ref); if (d.exists()) skew = d.data().at.toMillis() - (t + Date.now()) / 2; }
 }
-export async function everyone(admin) {
+// most: how many to read from each list. Every one is a read on Firebase's free plan.
+export async function everyone(admin, most = 60) {
   const { F, db } = await reach(), from = F.Timestamp.fromMillis(now() - RECENT);
-  const get = async where => (await F.getDocs(F.query(F.collection(db, where), F.where('at', '>', from), F.orderBy('at', 'desc'), F.limit(60)))).docs
+  const get = async where => (await F.getDocs(F.query(F.collection(db, where), F.where('at', '>', from), F.orderBy('at', 'desc'), F.limit(most)))).docs
     .map(d => ({ uid: d.id, name: String(d.data().name), game: d.data().game, at: d.data().at.toMillis(), hidden: where === 'unseen' }));
   return (await Promise.all([get('online'), ...(admin ? [get('unseen')] : [])])).flat().sort((a, b) => b.at - a.at);
 }

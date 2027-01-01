@@ -1,5 +1,6 @@
 // The home screen's beach, seen from above like the shore in the game: dry sand at the top, deep water at the bottom.
-// Drawn once at a fixed width and centred, so waves keep their shape on every screen.
+// Drawn once and centred, so waves keep their shape on every screen. --s in style.css is the size of one unit of the drawing:
+// 1px, or more on a screen wider than the drawing.
 import { art } from './art.js';
 
 const W = 2400, H = 3000;
@@ -41,7 +42,7 @@ const found = [ // art, colours, left %, top (px or share of the water line), wi
 ];
 
 export const shoreScene = () => `<div class="sand">${layer('tracks', `<g fill="none" stroke="#a98d56" stroke-width="3" stroke-linecap="round">${tracks}</g>`)}
-  ${found.map(([kind, c1, c2, x, y, w, r]) => `<span class="found" style="left:${x}%;top:calc(var(--waterline)*${parseFloat(y) / 100});width:${w}px;rotate:${r}deg">${art({ art: kind, c1, c2 })}</span>`).join('')}</div>
+  ${found.map(([kind, c1, c2, x, y, w, r]) => `<span class="found found-${kind}" style="left:${x}%;top:calc(var(--waterline)*${parseFloat(y) / 100});width:calc(var(--s)*${w});rotate:${r}deg">${art({ art: kind, c1, c2 })}</span>`).join('')}</div>
   ${layer('wet', area(front(90, 26, 520, 40), '#b99a63') + weed)}
   ${wave('w1', '#8fd0c4', 58, 430, 130)}${wave('w2', '#35a5a8', 46, 360, 610)}${wave('w3', '#147f8c', 40, 480, 1040)}
   ${layer('w4', area(front(90, 30, 640, 300), '#0d4a66'))}`;

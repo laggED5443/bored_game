@@ -81,7 +81,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - Admins see every account. That reads two documents per account, so `accounts()` runs when the list is opened, never on the 30 s refresh.
 - Nothing is sent until the account says whether the person hides. A refused update means they hid on another device.
 - Pages check for invitations every 30 s and report in every 2 min, to stay within Firebase's free daily limits. Work out the reads before making either faster.
-- Every page calls `initPeople()`. Its `table()` gives the room others can be invited to.
+- Every page calls `initPeople()`. Its `table()` gives the room others can be invited to. Its `panel` shows a short list that stays on screen, as in Tideline's home screen on large windows: 5 people every 2 minutes at most (150 reads an hour), only while it can be seen, and never the hidden ones.
 
 ## Things to keep true: Tideline and accounts
 

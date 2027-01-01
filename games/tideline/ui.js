@@ -7,8 +7,8 @@ import { gameHistory } from '../../js/history.js';
 import { accountHistory } from '../../js/sync.js';
 import { current as signedIn, watch, remoteGames } from '../../js/account.js';
 import { initAccount, requireAccount, refresh as refreshAccount } from '../../js/account-ui.js';
-import { initPeople } from '../../js/people-ui.js';
-import { gamePlayed, showBucks } from '../../js/site.js';
+import { initPeople, renderPeople } from '../../js/people-ui.js';
+import { draw, gamePlayed, showBucks } from '../../js/site.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
 import { timing, effect, creatureHTML, zoneHTML } from './board.js';
@@ -269,18 +269,27 @@ function useAccount(me) {
   if ((pastGames.uid ?? null) === (me?.uid ?? null)) return;
   if (pastGames.uid) leaving = pastGames;
   pastGames = me ? accountHistory('tideline', me.uid, remoteGames('tideline', me.uid), () => {
-    $('#past').hidden = !hasPast(); if ($('#modal').open && $('#modal .pastbox') && !$('#modal .sure')) showPast();
+    showHasPast(); if ($('#modal').open && $('#modal .pastbox') && !$('#modal .sure')) showPast();
   }) : deviceGames;
   if (me) pastGames.sync();
+}
+const resultOf = r => { const won = r.players.filter(p => p.won), mine = r.players[r.you].won; return won.length > 1 && mine ? 'You tied' : mine ? 'You won' : `${esc(won.map(p => p.name).join(' and '))} won`; };
+const scoresOf = r => r.players.map(p => `${esc(p.name)}${p.kind === 'you' && p.name !== 'You' ? ' (you)' : ''} <b>${p.score}</b>`).join(', ');
+// The button for past games and, on a large screen, the newest few beside the table.
+function showHasPast() {
+  const all = pastGames.list(), any = hasPast(); $('#past').hidden = !any;
+  draw($('#recent'), `<div class="side-top"><h2>Past games</h2>${any ? '<button class="btn small" id="past-all">See all</button>' : ''}</div>
+    ${all.length ? `<ul class="pastlist">${all.slice(0, 3).map(r => `<li><div><b>${resultOf(r)}</b> <small>${esc(when(r.at))}</small><span>${scoresOf(r)}</span></div><button class="btn small" data-past="${esc(r.id)}" aria-label="See the shores from ${esc(when(r.at))}">See shores</button></li>`).join('')}</ul>`
+      : `<p>${any ? 'The games on this device are not in your account yet.' : 'No games here yet. Finished games are added by themselves.'}</p>`}`);
 }
 function showPast(problem = '') {
   const all = pastGames.list(), waiting = pastGames.waiting?.() ?? 0;
   modal(`<h2 class="pastbox">Past games</h2>${problem ? `<p role="alert"><b>${problem}</b></p>` : ''}
     ${adoptHTML()}
     ${all.length ? `<p>${!signedIn() ? 'Kept on this device only. Clearing your browser data removes them.' : `Kept in your account, so you can see them wherever you sign in.${waiting ? ` ${plural(waiting, 'change')} still to upload.` : ''}`}</p><ul class="pastlist">${all.map(r => {
-      const won = r.players.filter(p => p.won), mine = r.players[r.you].won, date = esc(when(r.at));
-      return `<li><div><b>${won.length > 1 && mine ? 'You tied' : mine ? 'You won' : `${esc(won.map(p => p.name).join(' and '))} won`}</b> <small>${date}</small>
-        <span>${r.players.map(p => `${esc(p.name)}${p.kind === 'you' && p.name !== 'You' ? ' (you)' : ''} <b>${p.score}</b>`).join(', ')}</span></div>
+      const date = esc(when(r.at));
+      return `<li><div><b>${resultOf(r)}</b> <small>${date}</small>
+        <span>${scoresOf(r)}</span></div>
         <button class="btn small" data-past="${esc(r.id)}" aria-label="See the shores from ${date}">See shores</button><button class="btn small quiet" data-forget="${esc(r.id)}" aria-label="Delete the game from ${date}">Delete</button></li>`;
     }).join('')}</ul>` : '<p>No games here yet. Finished games are added by themselves.</p>'}
     <p><button class="btn" data-close>Close</button></p>`, { closable: true });
@@ -481,7 +490,7 @@ function atTable() {
 }
 const put = (el, k, v) => { if (el[k] !== v) el[k] = v; }; // leaves unchanged text alone, so it isn't read out again
 function renderHome() {
-  $('#resume').hidden = !store.get(); $('#past').hidden = !hasPast();
+  $('#resume').hidden = !store.get(); showHasPast(); renderPeople();
   $('#home').classList.toggle('busy', !!(lobby || visit));
   const t = visit?.seats ?? atTable(), here = document.activeElement?.closest('#table') && document.activeElement.id;
   $('#table').innerHTML = tableHTML(t, visit ? visit.you : t.findIndex(s => s?.kind === 'host'), visit ? 'guest' : lobby?.S ? 'resume' : 'edit', signedIn()?.name || 'Guest');
@@ -501,7 +510,7 @@ function copyLink() {
   const b = $('#copy'), pick = () => { $('#link').focus(); $('#link').select(); };
   navigator.clipboard?.writeText($('#link').value).then(() => { b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy link'; }, 2000); }, pick) ?? pick();
 }
-function setSeat(what, i) {
+function setSeat(what, i, copy = true) {
   if (what === 'sit') { if (guest && visit) { visit.text = 'Sitting down…'; guest.sit(); renderHome(); } return; }
   if (lobby?.S) { if (what === 'bot') handOver(i); return; }
   if (what === 'level') { const s = seats[i]; s.level = LEVELS[(LEVELS.indexOf(s.level) + 1) % 3]; }
@@ -512,7 +521,7 @@ function setSeat(what, i) {
   if (what === 'invite') { if (net) net.add(i); else openRoom(roomCode ||= newRoom(), new Map([[i, {}]])); }
   else if (net && !friends()) { net.close(); net = lobby = null; }
   renderHome(); net?.showTable();
-  if (what === 'invite') copyLink();
+  if (what === 'invite' && copy) copyLink();
 }
 function begin() {
   step = -1;
@@ -551,7 +560,7 @@ document.addEventListener('click', e => {
   }
   if ('forget' in d) { // asks once more on the same button
     if (!b.classList.contains('sure')) { b.classList.add('sure'); b.textContent = 'Delete for good'; b.ariaLabel = null; return; }
-    const ok = pastGames.remove(d.forget); showPast(ok ? '' : 'This browser would not delete that game.'); $('#modal .pastlist button, #modal [data-close]')?.focus(); $('#past').hidden = !hasPast(); return;
+    const ok = pastGames.remove(d.forget); showPast(ok ? '' : 'This browser would not delete that game.'); $('#modal .pastlist button, #modal [data-close]')?.focus(); showHasPast(); return;
   }
   if ('seat' in d) { const [what, i] = d.seat.split(':'); return setSeat(what, +i); }
   if ('handover' in d) return handOver(+d.handover);
@@ -563,7 +572,7 @@ document.addEventListener('click', e => {
     case 'unpick': picked = null; return render();
     case 'next': step = stepNow().last ? -1 : step + 1; return render();
     case 'skip': step = -1; return render();
-    case 'past': showPast(); if (signedIn()) pastGames.sync(); return;
+    case 'past': case 'past-all': showPast(); if (signedIn()) pastGames.sync(); return;
     case 'quit': case 'topast': { const back = past; home(); if (back) showPast(); return; }
     case 'again': return home();
     case 'results': return results();
@@ -600,7 +609,8 @@ initAccount({
   forget: () => { leaving?.clear(); leaving = null; renderHome(); },
 });
 showBucks();
-initPeople({ game: () => S && !past ? 'tideline' : '', playing: () => !!(S || guest || lobby), table: () => lobby && !lobby.S && net ? { game: 'tideline', room: net.room } : null, hint: 'Press “Invite a friend” on an empty seat first, then invite people from here.' });
+initPeople({ game: () => S && !past ? 'tideline' : '', playing: () => !!(S || guest || lobby), table: () => lobby && !lobby.S && net ? { game: 'tideline', room: net.room } : null, hint: 'Press “Invite a friend” on an empty seat first, then invite people from here.',
+  panel: $('#near'), canOpen: () => !lobby && !visit && !S && seats.includes(null), open: () => setSeat('invite', seats.indexOf(null), false) });
 addEventListener('online', () => pastGames.sync?.());
 renderHome();
 enter();
