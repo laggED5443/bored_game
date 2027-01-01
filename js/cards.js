@@ -31,7 +31,7 @@ const FRONT = [
   '<path d="M4 3h3v3H4zM9 3h3v3H9zM14 3h3v3h-3zM19 3h3v3h-3zM24 3h3v3h-3z" fill="#0d1216" stroke="#77868e" stroke-width=".8"/>',
   '<circle cx="8" cy="4.5" r="2.4" fill="#0d1216" stroke="#77868e"/><circle cx="17" cy="4.5" r="2.4" fill="#0d1216" stroke="#77868e"/><circle cx="26" cy="4.5" r="2.4" fill="#0d1216" stroke="#77868e"/>',
 ];
-const LIGHT = ['#55b4ff', '#ffb04d', '#4ee08d', '#ff6d8e'];
+export const LIGHT = ['#55b4ff', '#ffb04d', '#4ee08d', '#ff6d8e'];
 const unit = (s, y) => `<g transform="translate(37 ${y})"><rect width="50" height="9" rx="1.2" fill="#414f57"/>${FRONT[s]}<path d="M35 3h11v3H35z" fill="${LIGHT[s]}"/></g>`;
 const inside = (r, s) => {
   const c = LIGHT[s];

@@ -10,6 +10,7 @@ import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName } from '../../js/room
 import { SEATS, STAKES, newTable, options, holding, playing } from './engine.js';
 import { PREFIX, view, checkView, checkSay } from './online.js';
 import { runTable, CLOCK } from './host.js';
+import { rackArt, ROOM } from './racks.js';
 import { practiceTable, practiceDeck, practiceMove, coach } from './tutorial.js';
 
 const SAVE = 'rack-poker-table-';
@@ -150,16 +151,28 @@ function learn() {
 }
 
 /* ---------- drawing ---------- */
+const note = (title, html) => `<div class="note"><h2>${title}</h2>${html}</div>`;
+const UNITS = [2, 5, 10]; // how full each cabinet is
+function rackHTML(s, i, short) {
+  return `<div class="rack"><input type="radio" name="stake" value="${i}" aria-label="${money(s.buyin)} to sit down, blinds ${money(s.blind / 2)} and ${money(s.blind)}" ${short ? 'disabled' : ''}>
+    <div class="body"><p class="plate"><b>${money(s.buyin)}</b><span>to sit down</span><span>Blinds ${money(s.blind / 2)} and ${money(s.blind)}</span></p><div class="inside">${rackArt(UNITS[i])}<i class="door"></i></div>
+    <div class="foot">${short ? '<span>You don’t have enough</span>' : `<button class="btn main" data-open="${i}" ${busy ? 'disabled' : ''}>Open a table</button>`}</div></div></div>`;
+}
 function lobbyHTML() {
   const w = wallet.state, saved = w && store.get(), held = w?.poker, problems = problem ? `<p class="problem" role="alert">${esc(problem)}</p>` : '';
-  if (!current()?.name) return '<h2>Open a table, bring your friends</h2><p>Sign in to play.</p>';
-  if (!w) return `<h2>Open a table, bring your friends</h2><p>Getting your Quantabucks…</p>${problems}${problem ? '<p><button class="btn" id="reopen">Try again</button></p>' : ''}`;
-  if (saved?.v === 1 && (held?.id === saved.room || !saved.hosting && !held)) return `<h2>Your table is still open</h2>${problems}<div class="held"><p>${saved.hosting ? `You have ${money(held.amount)} chips on it. ` : ''}Friends who still have the page open come back by themselves.</p><button class="btn main" id="resume">Go back to it</button><button class="btn" id="discard">Close it${saved.hosting ? ' and take my chips' : ''}</button></div>`;
-  if (held) return `<h2>You left chips on a table</h2>${problems}<div class="held"><p>${money(held.amount)} chips are still at your last table.</p><button class="btn main" id="rejoin">Go back to it</button><button class="btn" id="cash">Take them home</button></div>`;
-  return `<h2>Open a table, bring your friends</h2><p>Texas hold’em for 2 to 6 people. You get a link to send, and the cards are dealt once you start.</p>${problems}
-    <fieldset class="stakes"><legend>Choose the stakes</legend>${STAKES.map((s, i) => `<label><input type="radio" name="stake" value="${i}" ${i === stake ? 'checked' : ''} ${s.buyin > w.balance ? 'disabled' : ''}><b>${money(s.buyin)}</b>to sit down. Blinds ${money(s.blind / 2)} and ${money(s.blind)}</label>`).join('')}</fieldset>
-    <button class="btn main" id="open" ${busy || STAKES[stake].buyin > w.balance ? 'disabled' : ''}>Open a table</button>${STAKES[0].buyin > w.balance ? '<p>You need 20,000 Quantabucks for the smallest table. Finish any game on the site to collect today’s 100,000, if you haven’t yet.</p>' : ''}
+  if (!current()?.name) return note('Rack Poker', '<p>Sign in to play.</p>');
+  if (!w) return note(problem ? 'Your Quantabucks didn’t load' : 'Getting your Quantabucks…', `${problems}${problem ? '<p><button class="btn main" id="reopen">Try again</button></p>' : ''}`);
+  if (saved?.v === 1 && (held?.id === saved.room || !saved.hosting && !held)) return note('Your table is still open', `${problems}<p>${saved.hosting ? `You have ${money(held.amount)} chips on it. ` : ''}Friends who still have the page open come back by themselves.</p><p><button class="btn main" id="resume">Go back to it</button><button class="btn" id="discard">Close it${saved.hosting ? ' and take my chips' : ''}</button></p>`);
+  if (held) return note('You left chips on a table', `${problems}<p>${money(held.amount)} chips are still at your last table.</p><p><button class="btn main" id="rejoin">Go back to it</button><button class="btn" id="cash">Take them home</button></p>`);
+  return `${problems}${STAKES[0].buyin > w.balance ? '<p class="poor">You need 20,000 Quantabucks for the smallest table. Finish any game on the site to collect today’s 100,000, if you haven’t yet.</p>' : ''}
+    <fieldset class="racks"><legend class="sr">Choose the stakes</legend>${STAKES.map((s, i) => rackHTML(s, i, s.buyin > w.balance)).join('')}</fieldset>
     <form class="orjoin" id="join"><label for="room">Have a link or code?</label><input id="room" required autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn" type="submit">Join</button></form>`;
+}
+// The chosen rack is set here and not in the HTML: choosing another must not redraw the lobby, or its door couldn't swing.
+function paintLobby() {
+  draw($('#lobby'), ROOM + (mode === 'guest' ? note('Joining a table', `<p role="status">${esc(lost)}</p>`) : lobbyHTML()));
+  const open = [...document.querySelectorAll('#lobby [name=stake]:enabled')], pick = open.find(r => Number(r.value) === stake) ?? open.at(-1);
+  if (pick) pick.checked = true;
 }
 const winOf = i => V.wins.find(w => w.i === i), winCards = () => new Set(V.wins.flatMap(w => w.cards));
 function pairHTML(p, i, small) {
@@ -200,7 +213,7 @@ function actHTML(me) {
 function paint() {
   const table = !!mode && !!V; $('#lobby').hidden = table; $('#felt').hidden = !table;
   $('#leave').hidden = !mode; $('#learn').hidden = $('#account-open').hidden = $('#leave-site').hidden = !!mode; $('#leave').textContent = mode === 'learn' ? 'End practice' : mode === 'host' ? 'Close table' : 'Leave table';
-  if (!table) return void draw($('#lobby'), mode === 'guest' ? `<h2>Joining a table</h2><p role="status">${esc(lost)}</p>` : lobbyHTML());
+  if (!table) return paintLobby();
   const me = V.you === null ? null : V.players[V.you], base = V.you ?? 0;
   const around = Array.from({ length: SEATS }, (_, k) => (base + k) % SEATS).filter(i => i !== V.you).slice(0, mode === 'learn' ? 2 : SEATS);
   $('#felt').className = mode === 'learn' ? 'learn' : V.you === null ? 'watching' : '';
@@ -226,7 +239,7 @@ function paint() {
 /* ---------- input ---------- */
 function play(m) { if (mode === 'guest') guest.say({ t: 'play', ...m, hand: V.hand, street: V.street }); else T.play(V.you, m); }
 document.addEventListener('input', e => {
-  if (e.target.name === 'stake') { stake = Number(e.target.value); return paint(); }
+  if (e.target.name === 'stake') { stake = Number(e.target.value); return; }
   const f = e.target.closest('#raise'); if (!f) return;
   const n = Number(e.target.value); for (const i of f.querySelectorAll('input')) if (i !== e.target) i.value = n; $('#to').textContent = money(n);
 });
@@ -237,13 +250,13 @@ document.addEventListener('submit', e => {
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (d.open) { stake = Number(d.open); return openTable(); }
   if (d.do) return play({ do: d.do });
   if (d.set) { const i = $('#raise [type=number]'); i.value = d.set; i.dispatchEvent(new Event('input', { bubbles: true })); return; }
   if (d.out) { const out = d.out === '1'; if (mode === 'guest') guest.say({ t: 'out', out }); else T.sitOut(0, out); return; }
   if (d.kick) { const i = Number(d.kick); net.vacate(i); T.leave(i); return; }
   if ('close' in d) return b.closest('dialog')?.close();
   switch (b.id) {
-    case 'open': return openTable();
     case 'sit': return sit();
     case 'begin': return T.start();
     case 'leave': return askLeave();
