@@ -80,6 +80,7 @@ box.addEventListener('submit', async e => {
 });
 box.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
+  if ('close' in b.dataset) return box.close(); // here, because not every page has its own handler for these buttons
   if (b.dataset.view) return show(b.dataset.view);
   const alert = box.querySelector('.alert');
   if ('link' in b.dataset) { b.disabled = true; try { await account.sendLink(); b.textContent = 'Sent. Check your spam folder too'; } catch (err) { b.disabled = false; alert.textContent = why(err); } }
