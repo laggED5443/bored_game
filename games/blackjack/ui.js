@@ -5,6 +5,7 @@ import { current, watch } from '../../js/account.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
 import { cardHTML, shuffled, suitMark, SUITS } from '../../js/cards.js';
 import { MIN, DECKS, newHand, moves, cost, act, total, natural, result, payout, staked } from './engine.js';
+import { chips, lettering, BULBS, TRAY, SHOE } from './table.js';
 import { practiceShoe, COACH } from './tutorial.js';
 
 const KEY = 'blackjack-hand-', BET = 'blackjack-bet';
@@ -20,28 +21,74 @@ let was = new Map();  // how many cards each hand had at the last drawing, so on
 const free = () => !current()?.name; // signed out: hands are for fun, with no bet, no wallet and nothing stored
 const showing = () => S?.over && seen >= S.dealer.length;
 
-function fan(id, cards) {
+// A sign across a hand that bust or has blackjack. It lands once: a redraw while it lands carries on from the same moment.
+const LANDS = 700;
+function plaque(id, kind, title, text) {
+  if (!was.has('sign' + id)) was.set('sign' + id, Date.now());
+  const ago = Date.now() - was.get('sign' + id);
+  return `<span class="plaque ${kind}" ${ago < LANDS ? `style="animation:land .35s cubic-bezier(.2,.9,.3,1) ${250 - ago}ms backwards"` : ''}><b>${title}</b><small>${text}</small></span>`;
+}
+const bust = cards => total(cards).n > 21;
+const over = cards => `${total(cards).n} is ${total(cards).n - 21} too many`;
+const signFor = (h, i) => bust(h.cards) ? plaque('h' + i, 'bust', 'Bust!', over(h.cards))
+  : showing() && natural(S, h) ? plaque('h' + i, 'natural', 'Blackjack!', result(S, h).how === 'push' ? 'The dealer has it too' : S.free ? 'The best hand' : 'Pays 3 to 2') : '';
+const dealerNatural = () => S.dealer.length === 2 && total(S.dealer).n === 21;
+const dealerSign = () => !showing() ? '' : bust(S.dealer) ? plaque('d', 'bust', 'Dealer busts!', over(S.dealer)) : dealerNatural() ? plaque('d', 'dark', 'Blackjack', 'Dealer’s hand') : '';
+function fan(id, cards, sign = '') {
   const had = was.get(id) ?? 0; was.set(id, cards.length);
-  return `<div class="fan">${cards.map((c, i) => cardHTML(c, i >= had ? 'new' : '')).join('') || '<span class="slot"></span><span class="slot"></span>'}</div>`;
+  return `<div class="fan">${cards.map((c, i) => cardHTML(c, i >= had ? 'new' : '')).join('') || '<span class="slot"></span><span class="slot"></span>'}${sign}</div>`;
 }
 const count = cards => { const t = total(cards); return `<b>${t.n}</b>`; };
-const WORDS = { bust: 'Over 21', blackjack: 'Blackjack', win: 'Win', push: 'Tie, bet returned', lose: 'Lost' };
+// The circle a bet sits in. Lost chips are taken away, and winnings are put beside the bet.
+function spot(bet, back = bet) {
+  const won = back - bet;
+  return `<div class="spot"><span class="ring">${back ? chips(bet) : ''}${won > 0 ? chips(won) : ''}</span><span class="bet">${bet ? `Bet ${money(bet)}` : ''}</span></div>`;
+}
+const spotFor = h => step >= 0 || S.free ? '' : spot(h.bet, showing() || bust(h.cards) ? result(S, h).back : h.bet);
+const nextBet = () => Math.min(store.get(BET) ?? 1000, Math.floor(wallet.state.balance / MIN) * MIN);
+const betting = () => !S && !free() && wallet.state && !held() && wallet.state.balance >= MIN;
+// Before the deal, the chips follow the amount being typed.
+function showBet() { const el = $('#hands .spot'), n = Number($('#bet input')?.value); if (!S && el) el.outerHTML = spot(Math.max(0, Math.min(n || 0, wallet.state?.balance ?? 0))); }
+// Who came out ahead once the round is over. 'won' and 'lost' are as the player sees them; a split can have both.
+const sides = () => { const all = S.hands.map(h => result(S, h).how); return { won: all.filter(x => x === 'win' || x === 'blackjack').length, lost: all.filter(x => x === 'lose' || x === 'bust').length }; };
+const handClass = h => ({ win: 'won', blackjack: 'won', lose: 'lost', bust: 'lost', push: '' })[result(S, h).how];
+function dealerSide() {
+  if (!S || !showing()) return ['', 'Dealer'];
+  const { won, lost } = sides();
+  return won && !lost ? ['lost', 'Dealer loses'] : lost && !won ? ['won', 'Dealer wins'] : ['', 'Dealer'];
+}
+function middle() {
+  if (!S || !showing()) return lettering('Blackjack pays 3 to 2', 'Dealer holds on 17');
+  const { won, lost } = sides(), gain = payout(S) - staked(S), one = S.hands.length === 1, me = total(S.hands[0].cards).n, it = total(S.dealer).n;
+  const big = gain > 0 ? step >= 0 || S.free ? 'You win!' : `You win ${money(gain)}!` : gain < 0 ? one || !won ? 'Dealer wins' : `You lose ${money(-gain)}` : one ? 'It’s a tie' : 'You break even';
+  const why = !one ? [[won, 'won'], [lost, 'lost'], [S.hands.length - won - lost, 'tied']].filter(([n]) => n).map(([n, w]) => `${n} ${n === S.hands.length ? 'hands ' : ''}${w}`).join(', ')
+    : bust(S.hands[0].cards) ? 'you went bust' : bust(S.dealer) ? 'dealer went bust' : !won && !lost ? `both have ${me}`
+    : natural(S, S.hands[0]) ? 'you have blackjack' : dealerNatural() ? 'dealer has blackjack' : `${Math.max(me, it)} beats ${Math.min(me, it)}`;
+  return lettering(big, `Round over: ${why}`, 54);
+}
+const YOU = { win: 'You win', lose: 'You lose' }; // with one hand
+const WORDS = { bust: 'Bust', blackjack: 'Blackjack', win: 'Win', push: 'Tie, bet returned', lose: 'Lost' };
 function headline() {
   if (problem) return problem;
   if (!S) return wallet.state ? held() ? 'You left a hand open on another device.' : 'Place your bet.' : current()?.name ? 'Getting your Quantabucks…' : 'Play for fun, or sign in to bet.';
   if (!S.over) return S.hands.length > 1 ? `Hand ${S.at + 1} of ${S.hands.length}: your move.` : 'Your move.';
-  if (!showing()) return 'The dealer plays…';
+  const mine = S.hands.length === 1 && bust(S.hands[0].cards) ? `Bust with ${total(S.hands[0].cards).n}.` : '';
+  if (!showing()) return mine || 'The dealer plays…';
   const gain = payout(S) - staked(S), one = S.hands.length === 1 ? result(S, S.hands[0]).how : '';
-  if (step >= 0) return gain > 0 ? 'You win.' : 'The dealer wins.';
-  if (S.free) return gain > 0 ? one === 'blackjack' ? 'Blackjack! You win.' : 'You win.' : gain < 0 ? one === 'bust' ? 'Over 21. You lose.' : 'You lose.' : one === 'push' ? 'A tie.' : 'You come out even.';
-  return one === 'push' ? 'A tie. Your bet comes back.' : gain > 0 ? `${one === 'blackjack' ? 'Blackjack! ' : ''}You win ${money(gain)}.` : gain < 0 ? `${one === 'bust' ? 'Over 21. ' : ''}You lose ${money(-gain)}.` : 'You come out even.';
+  const how = mine ? mine + ' ' : one === 'blackjack' ? 'Blackjack! ' : bust(S.dealer) ? `The dealer busts with ${total(S.dealer).n}. ` : dealerNatural() && one !== 'push' ? 'The dealer has blackjack. ' : '';
+  if (step >= 0) return gain > 0 ? `${how}You win.` : 'The dealer wins.';
+  if (S.free) return gain > 0 ? `${how}You win.` : gain < 0 ? `${how}You lose.` : one === 'push' ? 'A tie.' : 'You come out even.';
+  return one === 'push' ? 'A tie. Your bet comes back.' : gain > 0 ? `${how}You win ${money(gain)}.` : gain < 0 ? `${how}You lose ${money(-gain)}.` : 'You come out even.';
 }
 const held = () => wallet.state?.blackjack && wallet.state.blackjack.id !== S?.id ? wallet.state.blackjack : null;
 function render() {
   const dealt = S ? S.dealer.map((c, i) => i < seen ? c : null) : [];
-  draw($('#dealer'), `<div class="hand">${fan('d' + seen, dealt)}<p class="count">${S ? `${count(S.dealer.slice(0, seen))}Dealer` : 'Dealer'}</p></div>`);
+  const [side, dealer] = dealerSide(), ended = !!S && showing();
+  $('#motto').classList.toggle('ended', ended); $('#motto').classList.toggle('won', ended && payout(S) > staked(S)); draw($('#motto'), middle());
+  draw($('#dealer'), `<div class="hand ${side}">${fan('d' + seen, dealt, S ? dealerSign() : '')}<p class="count">${S ? `${count(S.dealer.slice(0, seen))}${dealer}` : dealer}</p></div>`);
+  $('#table').classList.toggle('lit', showing() && result(S, S.hands[0]).how === 'blackjack');
   $('#hands').classList.toggle('split', (S?.hands.length ?? 0) > 1);
-  draw($('#hands'), (S?.hands ?? [{ cards: [] }]).map((h, i) => `<div class="hand ${!S || S.over ? '' : i === S.at ? 'on' : 'wait'}">${fan('h' + i, h.cards)}<p class="count">${S ? `${count(h.cards)}${showing() ? S.free && result(S, h).how === 'push' ? 'Tie' : WORDS[result(S, h).how] : natural(S, h) ? 'Blackjack' : step >= 0 || S.free ? 'You' : `Bet ${money(h.bet)}`}` : 'You'}</p></div>`).join(''));
+  draw($('#hands'), (S?.hands ?? [{ cards: [] }]).map((h, i) => `<div class="hand ${!S ? '' : ended ? handClass(h) : S.over ? '' : i === S.at ? 'on' : bust(h.cards) ? '' : 'wait'}">${S ? spotFor(h) : betting() ? spot(nextBet()) : ''}${fan('h' + i, h.cards, S ? signFor(h, i) : '')}<p class="count">${S ? `${count(h.cards)}${bust(h.cards) ? WORDS.bust : showing() ? S.free && result(S, h).how === 'push' ? 'Tie' : (S.hands.length === 1 && YOU[result(S, h).how] || WORDS[result(S, h).how]) : natural(S, h) ? 'Blackjack' : 'You'}` : 'You'}</p></div>`).join(''));
   draw($('#say'), headline());
   const broke = wallet.state && !S && wallet.state.balance < MIN;
   let html = '';
@@ -49,10 +96,10 @@ function render() {
   else if (S && !showing()) html = '';
   else if (S && step < 0 && !paid) html = problem ? '<button class="btn main" id="retry">Try again</button>' : '';
   else if (step >= 0) html = '';
-  else if (free()) html = '<button class="btn main" id="fun">Deal</button><button class="btn" data-sign-in>Sign in to bet Quantabucks</button>';
+  else if (free()) html = `<button class="btn main" id="fun">${S ? 'Deal again' : 'Deal'}</button><button class="btn" data-sign-in>Sign in to bet Quantabucks</button>`;
   else if (held()) html = `<button class="btn main" id="giveup">Give up that ${money(held().amount)} bet and play here</button>`;
   else if (broke) html = '<p>You’re out of Quantabucks. Finish a game of <a href="../tideline/" style="color:inherit">Tideline</a> to collect today’s 100,000, if you haven’t yet.</p>';
-  else if (wallet.state) { const bet = Math.min(store.get(BET) ?? 1000, Math.floor(wallet.state.balance / MIN) * MIN); html = `<form id="bet"><button type="button" class="btn" data-chip="half">Half</button><label>Bet<input name="bet" type="number" inputmode="numeric" required min="${MIN}" step="${MIN}" max="${Math.floor(wallet.state.balance / MIN) * MIN}" value="${bet}"></label><button type="button" class="btn" data-chip="double">Double it</button><button type="button" class="btn" data-chip="all">All in</button><button class="btn main" type="submit" ${busy ? 'disabled' : ''}>Deal</button></form>`; }
+  else if (wallet.state) { const bet = nextBet(); html = `<form id="bet"><button type="button" class="btn" data-chip="half">Half</button><label>Bet<input name="bet" type="number" inputmode="numeric" required min="${MIN}" step="${MIN}" max="${Math.floor(wallet.state.balance / MIN) * MIN}" value="${bet}"></label><button type="button" class="btn" data-chip="double">Double it</button><button type="button" class="btn" data-chip="all">All in</button><button class="btn main" type="submit" ${busy ? 'disabled' : ''}>${S ? 'Deal again' : 'Deal'}</button></form>`; }
   else if (problem) html = '<button class="btn main" id="reopen">Try again</button>';
   draw($('#controls'), html);
   const c = COACH[step]; $('#coach').hidden = !c; $('#learn').disabled = !!S && !paid && step < 0;
@@ -110,12 +157,13 @@ function learn() { S = newHand('practice', MIN, practiceShoe()); seen = 1; paid 
 function endLearning() { step = -1; S = null; paid = false; was = new Map(); render(); open(); }
 
 document.addEventListener('submit', e => { if (e.target.id !== 'bet') return; e.preventDefault(); deal(Number(new FormData(e.target).get('bet'))); });
+document.addEventListener('input', e => { if (e.target.name === 'bet') showBet(); });
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   if (b.dataset.move) return move(b.dataset.move);
   if (b.dataset.chip) {
     const i = $('#bet input'), top = Number(i.max), now = Number(i.value) || MIN, to = { half: now / 2, double: now * 2, all: top }[b.dataset.chip];
-    i.value = Math.max(MIN, Math.min(top, Math.round(to / MIN) * MIN)); return;
+    i.value = Math.max(MIN, Math.min(top, Math.round(to / MIN) * MIN)); return showBet();
   }
   if ('close' in b.dataset) return b.closest('dialog')?.close();
   switch (b.id) {
@@ -129,8 +177,9 @@ document.addEventListener('click', e => {
     case 'giveup': b.disabled = true; wallet.settle('blackjack', held().id, 0).then(render, err => { problem = walletProblem(err); render(); }); return;
   }
 });
+$('#table').insertAdjacentHTML('afterbegin', BULBS + TRAY + SHOE);
 $('#rules').innerHTML = `<div class="rules-top"><h2 id="rules-h">How to play blackjack</h2><button class="btn small" data-close>Close</button></div>
-  <p>Get closer to 21 than the dealer without going over. You play alone against the computer.</p>
+  <p>Get closer to 21 than the dealer without going over, which is called a bust and loses at once. You play alone against the computer.</p>
   <h3>What cards count</h3><table><tr><th>2 to 10</th><td>Their number</td></tr><tr><th>J, Q, K</th><td>10</td></tr><tr><th>A</th><td>11, or 1 if 11 would take you over 21</td></tr></table>
   <h3>Your move</h3><table><tr><th>Hit</th><td>Take a card.</td></tr><tr><th>Stand</th><td>Stop with what you have.</td></tr><tr><th>Double</th><td>On your first two cards: double the bet and take exactly one more.</td></tr><tr><th>Split</th><td>With two cards of equal value: play them as two hands, each with its own bet, up to four hands. Split aces get one card each.</td></tr></table>
   <h3>The dealer</h3><p>The dealer draws up to 16 and always holds on 17 or more, even when an ace counts as 11. It makes no other choices.</p>

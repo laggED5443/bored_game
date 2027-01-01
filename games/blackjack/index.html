@@ -15,9 +15,11 @@
 <header class="topbar"><a class="btn small back" href="../../">All games</a><h1>Blackjack</h1><span data-bucks hidden></span>
   <nav><button class="btn small" id="learn">Practice hand</button><button class="btn small" id="rules-open">Rules card</button><button class="btn small" data-people>Who’s online</button><button class="btn small" id="account-open">Sign in</button></nav></header>
 <main>
-  <section class="dealer" aria-label="Dealer"><div id="dealer"></div></section>
-  <p class="motto">Dealer holds on 17. Blackjack pays 3 to 2.</p>
-  <section aria-label="Your cards"><div id="hands"></div></section>
+  <div id="table">
+    <section class="dealer" aria-label="Dealer"><div id="dealer"></div></section>
+    <p class="motto" id="motto"></p>
+    <section aria-label="Your cards"><div id="hands"></div></section>
+  </div>
   <div id="coach" role="region" aria-label="Tutorial" hidden></div>
   <section class="controls" aria-label="Your move"><p id="say" aria-live="polite"></p><div id="controls"></div></section>
 </main>

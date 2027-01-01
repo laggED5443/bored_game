@@ -1,12 +1,45 @@
-body{background:#8c2a24;color:#fff}header,dialog{color:var(--ink)}
-main{display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:20px 16px 26px;--card:clamp(76px,min(11vw,15vh),124px)}
-.hand{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}.fan{display:flex;justify-content:center;min-height:calc(var(--card)*1.4)}.fan .pc+.pc{margin-left:calc(var(--card)*-.42)}
+/* A half-moon table seen from your seat: the dealer on the straight side, you at the curve, and the controls on the floor in front. */
+body{background:#3b1512 repeating-linear-gradient(90deg,#2f0f0d 0 3px,#0000 3px 80px);color:#fff}header,dialog{color:var(--ink)}
+main{display:flex;flex-direction:column;gap:14px;padding:0 16px 20px;overflow-x:clip;--card:clamp(72px,min(11vw,13.8vh),124px)}
+#table{--rail:clamp(12px,2.6vw,32px);--deep-curve:min(66%,45vw);position:relative;flex:1;display:flex;flex-direction:column;justify-content:space-between;gap:10px;width:min(100%,1320px);margin:0 auto;padding:18px 0 calc(var(--rail) + 6px + max(0px,(100vh - 760px)*.25));background:#a8362d;border:var(--rail) solid #26323a;border-top:0;border-radius:0 0 50% 50%/0 0 var(--deep-curve) var(--deep-curve);box-shadow:inset 0 0 0 5px #0d1216,0 16px 0 #1d0807}
+#table::before{content:"";position:absolute;inset:0 16px 16px;border:2.5px solid #ffd9a8;border-top:0;border-radius:inherit;pointer-events:none}
+#table>*{position:relative}#table>:is(.tray,.shoe){position:absolute;top:22px;width:19%}.tray{left:7%}.shoe{right:7%}
+.hand{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0}.fan{display:flex;justify-content:center;min-height:calc(var(--card)*1.4)}.fan .pc+.pc{margin-left:calc(var(--card)*-.42)}
+.fan:has(.pc:nth-child(5)) .pc+.pc{margin-left:calc(var(--card)*-.62)}
 .slot{width:var(--card);aspect-ratio:5/7;border:2px dashed #ffffff8c;border-radius:9px}.fan .slot+.slot{margin-left:10px}
 .count{font-weight:750;font-size:17px;text-align:center}.count b{display:inline-block;min-width:38px;padding:1px 10px;margin-right:6px;border-radius:14px;background:#fff;color:#8c2a24;font-size:20px}
-.motto{text-align:center;font-size:clamp(17px,2.4vw,25px);font-stretch:75%;font-weight:700;color:#ffd9a8}
-#hands{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px}.hand.on .count b{background:var(--gold);color:var(--ink)}.hand.wait{opacity:.6}
-.split{--card:clamp(60px,min(9vw,12vh),98px)}
-.controls{text-align:center}#say{font-size:clamp(20px,2.6vw,27px);font-weight:750;min-height:1.5em;margin-bottom:10px}
-#controls,#bet{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}#controls .btn{color:var(--ink);min-height:46px;font-size:17px}#controls .btn.main{color:#fff;border-color:#fff}#controls .btn.main:hover:not(:disabled){color:#fff}
+.motto svg{display:block;width:min(480px,82vw,62vh);margin:0 auto;overflow:visible}.motto text{fill:#ffd9a8;text-anchor:middle}
+#hands{display:flex;flex-wrap:wrap;justify-content:center;gap:12px 32px}.hand.on .count b{background:var(--gold);color:var(--ink)}.hand.wait{opacity:.6}
+/* The bet: beside a single hand, under each hand of a split or on a narrow screen */
+.spot{order:1;display:flex;align-items:center;gap:8px;font-weight:700;font-variant-numeric:tabular-nums}.ring{display:flex;align-items:flex-end;justify-content:center}.chips{display:block;width:calc(var(--piles)*var(--chip,30px))}
+@media(min-width:760px){
+  #hands:not(.split) .hand{display:grid;grid-template-columns:minmax(140px,1fr) auto minmax(140px,1fr);gap:22px}#hands:not(.split) .fan{grid-column:2;grid-row:1}#hands:not(.split) .count{grid-column:3;justify-self:start}
+  #hands:not(.split) .spot{--chip:58px;order:0;grid-column:1;grid-row:1;justify-self:end;flex-direction:column;gap:5px;min-height:1.5em;font-size:17px}#hands:not(.split) .bet{min-height:1.5em}
+  #hands:not(.split) .ring:has(.chips+.chips){--chip:44px}
+  .split .hand{display:grid;grid-template-columns:auto auto;justify-content:center;gap:8px 14px}.split .fan{grid-column:1/-1}#table:has(.split) .motto svg{width:min(400px,48vh)}
+  #hands:not(.split) .ring{min-width:132px;height:68px;padding:0 14px 20px;background:#8c2a24;border:3px solid #ffd9a8;border-radius:50%}
+}
+/* Signs: a bust or a blackjack, across the cards. Sized from the cards, so they fit beside the bet and the count */
+.fan{position:relative}.plaque{--size:calc(var(--card)*.4);position:absolute;left:50%;bottom:6px;translate:-50% 0;rotate:-5deg;z-index:1;padding:calc(var(--size)*.16) calc(var(--size)*.36) calc(var(--size)*.2);border-radius:10px;text-align:center;white-space:nowrap;line-height:1.1;background:#0d1216;color:#fff;box-shadow:inset 0 0 0 3px #0d1216,inset 0 0 0 6px #ff6d8e,0 5px 0 #0005}
+.plaque b{display:block;font-size:var(--size);font-stretch:75%;font-weight:800;line-height:1}.plaque small{display:block;font-size:max(12px,calc(var(--size)*.38));font-weight:700}
+.plaque.natural{background:var(--gold);color:var(--ink);box-shadow:inset 0 0 0 3px var(--gold),inset 0 0 0 6px var(--ink),0 5px 0 #0005}.plaque.dark{box-shadow:inset 0 0 0 3px #0d1216,inset 0 0 0 6px #ffd9a8,0 5px 0 #0005}#dealer .plaque{--size:calc(var(--card)*.33)}
+.hand.won .pc svg{outline:4px solid var(--gold);outline-offset:-1px;border-radius:9%}.hand.won .count b{background:var(--gold);color:var(--ink)}.hand:is(.won,.lost) .count{font-size:19px}
+.motto.ended text:first-of-type{fill:#fff;font-stretch:75%}.motto.ended.won text:first-of-type{fill:#ffe27a}
+@media(prefers-reduced-motion:no-preference){.motto.ended svg{animation:result .45s cubic-bezier(.2,.9,.3,1.3)}@keyframes result{from{transform:scale(.6);opacity:0}}}
+.hand.lost .pc,.fan:has(.bust) .pc{filter:brightness(.62) saturate(.6)}
+@keyframes land{from{transform:scale(1.9);opacity:0}}
+/* A blackjack lights the rail */
+#table{transition:border-color .3s,background-color .3s}#table.lit{border-color:#c98f12;background-color:#b93a2f}.lit .motto text{fill:#ffe27a}
+#table>.bulbs{position:absolute;inset:0 calc(var(--rail)/-2) calc(var(--rail)/-2);width:calc(100% + var(--rail));height:calc(100% + var(--rail)/2);overflow:visible;clip-path:inset(0 -20px -20px);visibility:hidden}#table.lit>.bulbs{visibility:visible}
+.bulbs rect{x:0;y:-100%;width:100%;height:200%;rx:50%;ry:var(--deep-curve);fill:none;stroke:#fff3c4;stroke-width:calc(var(--rail)*.44);stroke-linecap:round;stroke-dasharray:0 72px}.bulbs rect+rect{stroke-dashoffset:36px}
+@media(prefers-reduced-motion:no-preference){.lit .bulbs rect{animation:bulb .45s 6 alternate}.lit .bulbs rect+rect{animation-direction:alternate-reverse}@keyframes bulb{from{opacity:1}to{opacity:.25}}}
+@media(prefers-reduced-motion:reduce){.plaque{animation:none!important}#table{transition:none}}
+.split{--card:clamp(56px,min(8vw,11.5vh),94px)}#table:has(.split){--deep-curve:26%}#table:has(.split)::before{display:none}
+@media(min-width:1100px){.split:has(.hand:nth-child(4)) .hand:is(:first-child,:last-child){translate:0 -34px}}
+@media(max-width:759px){#table{width:calc(100% + 32px);margin:0 -16px;--deep-curve:16%!important;padding-bottom:30px}.tray,.shoe{display:none}.motto svg{overflow:hidden}.split{gap:10px 14px}.split .spot{--chip:20px;gap:5px;font-size:14px}}
+.controls{text-align:center;padding-top:16px}#say{font-size:clamp(20px,2.6vw,27px);font-weight:750;min-height:1.5em;margin-bottom:6px}
+#controls{min-height:46px}#controls,#bet{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}#controls .btn{color:var(--ink);min-height:46px;font-size:17px}#controls .btn.main{color:#fff;border-color:#fff}#controls .btn.main:hover:not(:disabled){color:#fff}
 #bet label{font-weight:650}#bet input{width:150px;height:46px;font-size:19px;margin-left:6px}
-main:has(#coach:not([hidden])) .motto{display:none}
+main:has(#coach:not([hidden])) .motto{display:none}main:has(#coach:not([hidden])){--card:clamp(68px,min(11vw,10.8vh),124px)}#coach{margin-top:20px}
+/* Cards come out of the shoe */
+@media(prefers-reduced-motion:no-preference) and (min-width:760px){.pc.new{animation-name:shoe}@keyframes shoe{from{transform:translate(28vw,-12vh) rotate(12deg);opacity:0}}}

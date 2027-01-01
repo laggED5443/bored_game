@@ -60,6 +60,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `engine.js` | Rules. No DOM and no wallet |
 | `ui.js` | Drawing, input, the wallet, the rules card. Poker's also has the lobby, hosting and joining |
 | `tutorial.js` | A practice hand with fixed cards and no Quantabucks |
+| `blackjack/table.js` | The chips, chip tray and card shoe on the blackjack table, drawn as SVG in code |
 | `poker/racks.js` | The server room behind the lobby and the racks for choosing stakes, drawn as SVG in code |
 | `poker/host.js` | Runs a table: dealing, turn clocks, people coming and going. No DOM and no network |
 | `poker/online.js` | What each person may see, and checks on everything received |
