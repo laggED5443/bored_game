@@ -137,7 +137,7 @@ aside>div{margin-bottom:18px;border-radius:10px}
 .moons,.pips{display:flex;align-items:center;gap:5px}.moons i{width:18px;height:18px;border-radius:50%;border:3px solid var(--ink)}.pips i{width:20px;height:10px;border-radius:5px;border:2px solid var(--ink)}
 .moons .done,.pips .done{background:var(--ink)}.moons .now,.pips .now{background:var(--gold)}.pips .now{height:16px;border-radius:8px}
 .zone.tidal{box-shadow:inset 0 0 0 5px var(--gold);border-radius:14px}
-.tag{padding:1px 9px;border-radius:11px;font-size:13px;font-weight:700;background:var(--gold)}.tag.next{background:none;box-shadow:inset 0 0 0 2px var(--water)}.less{display:block;font-weight:700}
+.tag{padding:1px 9px;border-radius:11px;font-size:13px;font-weight:700;background:var(--gold);color:var(--ink)}.tag.next{background:none;box-shadow:inset 0 0 0 2px var(--water)}.less{display:block;font-weight:700}
 .medal{display:inline-block;min-width:34px;padding:0 6px;border-radius:9px;text-align:center;font-size:12px;font-weight:700;line-height:18px;border:1px solid var(--line);color:#45626b}.medal.p1{background:var(--gold);border-color:var(--gold);color:var(--ink)}.medal.p2{background:#b9c6cf;border-color:#b9c6cf;color:var(--ink)}
 .badges{grid-column:1/-1;display:flex;gap:4px;margin-top:3px}.badges .medal{min-width:30px}
 .stand{display:grid;gap:3px;margin-top:4px}.stand>span{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}#goals .stand small{display:inline}#goals li>span:first-child{font-size:13px;display:block}#goals li>b{display:block}
@@ -177,6 +177,34 @@ table{border-collapse:collapse;margin:6px 0}th,td{padding:3px 9px;text-align:cen
 @media(max-width:760px){.mini{padding:3px}.minis.n4{grid-template-columns:repeat(2,minmax(0,1fr))}.mcell,.mcell .art{height:24px}.mhead b{font-size:13px;overflow:hidden;text-overflow:ellipsis}.mhead small{font-size:11px}.cols{padding:10px}#tide li:nth-child(n+4){display:none}.zone{grid-template-columns:1fr 1fr;align-content:start;padding-top:24px}.zhead{grid-column:1/-1;flex-direction:row;flex-wrap:wrap;align-items:center}.zhead .work{width:auto}.pool{min-height:60px}.creature{grid-template-columns:1fr}.creature .pic{height:60px}.creature .art{height:60px}#tray{padding:6px 10px 8px}.duo{grid-template-columns:minmax(0,1fr);gap:4px}#market{display:none;border:0;padding:0;order:-1}#tray:is(.drawing,.showopen) #market{display:flex}#tray:is(.drawing,.showopen) #hand .row{display:none}.open{flex:1;min-width:0}#toggleopen{display:inline-block}#tray.drawing #toggleopen{display:none}.handbar{gap:2px 12px;margin-bottom:3px;font-size:13px}.store{gap:9px}.fw{display:none}#cardinfo{font-size:12.5px;line-height:1.3}.cards{grid-template-columns:1fr 1fr}.home-in{padding:24px 16px 48px}.home-top{margin-bottom:24px}.table{grid-template-columns:1fr 1fr;gap:12px}.tile{min-height:190px;padding:14px 10px}.tile .art{width:76px}#join{margin:0;width:100%}#join input{flex:1}#coach{right:12px;bottom:calc(var(--tray,0px) + 8px);padding:12px 14px;font-size:14px}}
 @media(prefers-reduced-motion:reduce){.water{transition:none}}
 @media print{body>*:not(#rules){display:none!important}#rules{position:absolute;inset:0 auto auto 0;margin:0;width:100%;overflow:visible;max-width:none;max-height:none;padding:0}#rules *{print-color-adjust:exact;-webkit-print-color-adjust:exact}.rules-top .btn{display:none}.rules-grid{columns:2}.aim,.shore,.count,.round,.tides{break-inside:avoid}.rules .part{break-after:avoid}.rules{zoom:.7}}
-@media(max-height:820px) and (min-width:761px){.zone{min-height:128px}.creature .pow{font-size:11.5px}#tray{padding:6px 18px}.card.slim .pic,.card.slim .art{height:40px}.card.slim .fam{display:none}.boardrow{margin-top:-4px}#prompt{min-height:40px;padding-block:4px}#goalbar{padding-block:5px;margin-bottom:6px}}
+@media(max-height:820px) and (min-width:761px) and (max-width:1000px){.zone{min-height:128px}.creature .pow{font-size:11.5px}#tray{padding:6px 18px}.card.slim .pic,.card.slim .art{height:40px}.card.slim .fam{display:none}.boardrow{margin-top:-4px}#prompt{min-height:40px;padding-block:4px}#goalbar{padding-block:5px;margin-bottom:6px}}
 @media(max-width:760px){.badges{flex-wrap:wrap;gap:2px}.badges .medal{min-width:0;padding:0 4px;font-size:11px;line-height:16px}}
 @media(max-width:560px){#peek{grid-template-columns:100px minmax(0,1fr);font-size:14px}.bigpic .art{height:96px;padding:4px}.fx{right:auto;left:5px;bottom:7px;font-size:13px;padding-right:8px}.facts{padding:9px 11px 11px;gap:7px}.facts h3{font-size:19px}.power{font-size:15px}.facts dl{column-gap:9px}}
+
+/* The game grows with the window: --fit comes from fit.js. Inside a zoomed element, window units are divided by it */
+@media screen{
+.playing :is(.topbar,.cols,#tray,#coach),#peek{zoom:var(--fit,1)}
+#peek{max-width:calc(100vw/var(--fit,1) - 16px)}#coach{bottom:calc(var(--tray,0px)/var(--fit,1) + 14px)}
+}
+@media screen and (min-width:1001px){
+.playing :is(#modal,#rules,#people){zoom:var(--fit,1);max-height:calc(92vh/var(--fit,1))}
+.cols{max-width:1900px}.playing #tray{padding-inline:max(18px,(100vw/var(--fit,1) - 1864px)/2)}
+.zone{min-height:clamp(140px,(100vh/var(--fit,1) - 500px)/3,200px)}
+}
+@media screen and (min-width:1700px) and (min-height:900px){.cols{grid-template-columns:minmax(0,1fr) 340px}}
+
+/* Short windows, such as small laptops: one line above the shore, and a lower tray, so the whole shore stays clear of it */
+@media screen and (min-width:1001px) and (max-height:899px){
+.playing .topbar{padding-block:5px}.cols{grid-template-columns:minmax(0,1fr) 260px;padding:6px 18px 12px}
+.left{display:flex;flex-wrap:wrap;align-content:flex-start;align-items:center;gap:5px 14px}#goalbar,#strand,#shore{flex:0 0 100%;min-width:0}
+#goalbar{margin:0;padding:3px 14px;gap:2px 12px;font-size:14px}#goalbar h2{font-size:17px}.who>span{padding-inline:8px}#prompt{flex:1 1 220px;min-height:31px;margin:0;padding:1px 12px}#prompt{gap:3px 5px}#prompt .btn{padding:1px 9px}#prompt .cap{flex:1 1 0;min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.boardrow{gap:0 14px}#boardname{min-height:0;margin:0;gap:2px 12px}#boardname{flex-wrap:nowrap;white-space:nowrap}#boardname h2{font-size:17px}#boardname .btn{padding-block:0}#when{margin:0}#when .pips,#boardname:has(.btn)+#when .moons{display:none}
+#strand{padding:1px 14px}#strand+#shore{margin-top:-5px}.slots{gap:5px}.tok,.gap{width:26px;height:26px}.tok .food{width:17px;height:17px}
+.zone{grid-template-columns:132px repeat(4,minmax(0,1fr));min-height:clamp(100px,(100vh/var(--fit,1) - 296px)/3,150px);padding:15px 10px 3px}
+.zhead{padding:3px 8px;gap:2px}.zhead h3{line-height:1.15}.work{padding-block:0;line-height:1.15;font-size:14px;padding-inline:7px}.work small{font-size:12px}.zhead .tag{line-height:16px}.zhead .btn.small{padding-block:0}
+.flow{top:0;font-size:11.5px;line-height:14px}.creature{grid-template-columns:27% 1fr}.creature .pic .art{max-height:84px}.creature .body{padding:2px 5px 3px 6px;gap:1px}.creature .pow{font-size:11.3px;line-height:1.17}.creature .pic .effect{left:2px;bottom:3px;padding:0 5px;font-size:11px;line-height:14px}.brood em{line-height:11px}.creature .timing{display:inline-block;margin:0;padding-inline:4px;line-height:1.25;white-space:nowrap}
+#tray{padding-block:5px 6px}#cardinfo{min-height:0;margin-bottom:3px;padding:1px 12px;font-size:13px}.handbar{margin-bottom:0}
+.row .card.slim .pic,.row .card.slim .art{height:30px}.row .card.slim .pic{justify-items:start;padding-left:20px}.row .card.slim .art{width:34px}.row{scrollbar-width:thin}.row .card.slim{flex-basis:102px;position:relative;padding-bottom:4px}.card.slim .name{padding-inline:4px 2px;font-size:12px;letter-spacing:-.01em;min-height:28px}.card.slim .cost{position:absolute;right:0;top:5px;padding:0 3px}.card.slim .cost .food{width:13px;height:13px}.card.slim .fam{display:none}
+.row .card:not(.slim){flex-basis:182px;gap:1px;padding-bottom:4px;font-size:12px;line-height:1.25}.row .card:not(.slim) :is(.pic,.art){height:30px}.row .card:not(.slim) .name{margin:0;line-height:1.15}.row .card:not(.slim) .lives{flex-wrap:nowrap;white-space:nowrap}.row .card:not(.slim) .lives i{font-size:10.5px;padding-inline:4px}.row .card:not(.slim) .timing{display:inline-block;margin:0}.row .card:not(.slim) .fam{display:none}.row .card:not(.slim) .effect{left:32px;bottom:6px}
+}
+@media screen and (min-width:1001px) and (max-width:1200px) and (max-height:899px){.zone{min-height:clamp(100px,(100vh/var(--fit,1) - 318px)/3,150px)}#goalbar{flex-wrap:nowrap;gap:9px;padding-inline:10px;font-size:13px}#goalbar>*{white-space:nowrap}#goalbar>.who{flex-wrap:nowrap}#goalbar>span:not(.who){min-width:0;overflow:hidden;text-overflow:ellipsis}#goalbar h2{font-size:15px}.who{gap:4px}.who>span{padding-inline:6px}.creature{grid-template-columns:31% 1fr}.creature .timing{white-space:normal}.creature .pic .effect{padding:0 3px;font-size:10px}}

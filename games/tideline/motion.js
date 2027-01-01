@@ -1,7 +1,9 @@
-// Shows what just happened by comparing the table before and after each step.
+// Shows, and sounds, what just happened by comparing the table before and after each step.
 // Works the same for the host and for online guests, who only receive finished states.
 import { CARDS, FOODS } from './data.js';
 import { art, foodIcon } from './art.js';
+import { fit } from './fit.js';
+import { heard, play, cut } from './sound.js';
 
 const FLY = 620;
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -11,10 +13,10 @@ const mid = r => [r.left + r.width / 2, r.top + r.height / 2];
 let prev = null, prevLook = null;
 
 const snapshot = S => ({
-  open: [...S.open], drift: S.drift.join(''),
-  players: S.players.map(p => ({ food: { ...p.food }, hand: p.hand.length, shore: Object.fromEntries(p.shore.flatMap((z, zi) => z.map(c => [c.id, { zi, young: c.young, shoal: c.shoal }]))) })),
+  open: [...S.open], drift: S.drift.join(''), tide: S.tide,
+  players: S.players.map(p => ({ food: { ...p.food }, hand: p.hand.length, goals: p.goals.length, shore: Object.fromEntries(p.shore.flatMap((z, zi) => z.map(c => [c.id, { zi, young: c.young, shoal: c.shoal }]))) })),
 });
-export function resetMotion() { prev = null; prevLook = null; $('#fx').replaceChildren(); }
+export function resetMotion() { prev = null; prevLook = null; $('#fx').replaceChildren(); cut(); }
 
 // Call before the page is redrawn: things about to vanish are still in place then.
 export function before() {
@@ -31,7 +33,7 @@ function add(cls, html, life) {
 function fly(html, cls, from, to, delay = 0) {
   if (!from || !to) return;
   const el = add('fly ' + cls, html, FLY + delay), [x1, y1] = mid(from), [x2, y2] = mid(to);
-  const p = (x, y, s) => `translate(${x}px,${y}px) translate(-50%,-50%) scale(${s})`;
+  const p = (x, y, s) => `translate(${x}px,${y}px) translate(-50%,-50%) scale(${s * fit})`;
   el.animate([
     { transform: p(x1, y1, .8), opacity: 0 }, { opacity: 1, offset: .12 },
     { transform: p((x1 + x2) / 2, Math.min(y1, y2) - 30, 1.15), opacity: 1, offset: .5 },
@@ -41,7 +43,7 @@ function fly(html, cls, from, to, delay = 0) {
 function float(text, r, kind, delay = 0) {
   if (!r) return;
   const life = 1300, el = add('float ' + kind, text, life + delay), [x, y] = mid(r);
-  const p = dy => `translate(${x}px,${y + dy}px) translate(-50%,-50%)`;
+  const p = dy => `translate(${x}px,${y + dy * fit}px) translate(-50%,-50%) scale(${fit})`;
   el.animate([{ transform: p(10), opacity: 0 }, { transform: p(-4), opacity: 1, offset: .15 }, { transform: p(-14), opacity: 1, offset: .75 }, { transform: p(-30), opacity: 0 }], { duration: life, delay, fill: 'both', easing: 'ease-out' });
 }
 const pop = (el, delay = 0) => el?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.09)' }, { transform: 'scale(1)' }], { duration: 420, delay, easing: 'ease-out' });
@@ -50,7 +52,9 @@ const pop = (el, delay = 0) => el?.animate([{ transform: 'scale(1)' }, { transfo
 export function after(S, at, { look, viewer, flash, pulse }) {
   const was = prev, wasLook = prevLook, zoomed = wasLook !== null && wasLook !== look;
   prev = snapshot(S); prevLook = look;
-  if (still || !was || !at || was.players.length !== S.players.length) return;
+  if (!was || was.players.length !== S.players.length) return;
+  for (const [name, wait] of heard(was, prev)) play(name, still ? 0 : wait);
+  if (still || !at) return;
   const now = prev, find = k => document.querySelector(`[data-at="${k}"]`);
   const spot = (i, id) => look === i ? find('c' + id) : find(`m${i}-${id}`);
   const purse = (i, k) => box(i === viewer ? find('store-' + k) : find('p' + i));
@@ -105,7 +109,7 @@ export function after(S, at, { look, viewer, flash, pulse }) {
   if (zoomed) {
     const shore = $('#shore'), to = box(shore), from = box(find('grid' + look));
     if (to && from) shore.animate([
-      { transformOrigin: '0 0', transform: `translate(${from.left - to.left}px,${from.top - to.top}px) scale(${from.width / to.width},${from.height / to.height})`, opacity: .5 },
+      { transformOrigin: '0 0', transform: `translate(${(from.left - to.left) / fit}px,${(from.top - to.top) / fit}px) scale(${from.width / to.width},${from.height / to.height})`, opacity: .5 },
       { transformOrigin: '0 0', transform: 'none', opacity: 1 },
     ], { duration: 460, easing: 'cubic-bezier(.3,.7,.2,1)' });
   }

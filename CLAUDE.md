@@ -47,7 +47,9 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `bot.js` | Easy, medium and hard computer agents |
 | `ui.js` | Rendering, input, running a game, online lobby |
 | `board.js` | How zones and settled creatures look. Used by the game and the rules card's example shore |
-| `motion.js` | Animations |
+| `motion.js` | Animations, and when each sound plays |
+| `sound.js` | The game’s own sounds, and `heard()`: which ones to play between two states. No DOM |
+| `fit.js` | Scales the game to the window (`--fit`) |
 | `online.js` | Message checks, hiding secrets |
 | `record.js` | Turns a finished game into a history record and back |
 | `art.js` | Creatures and food icons, drawn as SVG in code |
@@ -99,6 +101,8 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - **The home screen is the lobby.** Inviting a friend opens the room at once, and guests see the table (`checkTable()`) before they sit. Empty seats close up when the game starts, so `net.begin()` renumbers them. Leaving a new table frees the seat; a reload or a saved game keeps it.
 - **Do not trust network data.** Check guest moves with `legal()`, check host messages in `online.js`, and pass names and messages through `esc()` before putting them in HTML.
 - **Animations compare the table before and after a redraw**, finding elements by `data-at`. Keep those attributes when changing markup, and respect reduced motion.
+- **Sounds also come from comparing states**, in `heard()`, so guests hear them too. They play with reduced motion on, without the waits. Its waits must match the flights in `motion.js`.
+- **The whole shore must stay clear of the card tray** in windows of 1280 by 585 and up. Windows under 900px high get a tighter layout in `style.css`, and its media query must match the one in `fit.js`. The game is zoomed by `--fit`: inside it, divide window units and measured positions by that.
 - **Past games must keep opening.** Records hold a `checkState()` table plus the scores it ended with. If a change makes old tables fail that check, bump `v` in `record.js` and keep reading the old form.
 - **`firestore.rules` is the only thing protecting accounts.** The Firebase config is public. Test rule changes with the Firebase emulator, and publish them before pushing code that needs them: a push does not update them.
 - **Only playing with other people, and Quantabucks, need an account.** Opening or joining a table starts with `signedInFirst()`, which opens the sign-in card if nobody is signed in; any new way into an online game must too. An invite link opens the card at once. Signing out at a Tideline table that hasn’t started leaves it, but a game in progress is never interrupted. This is a browser check only: hosts do not verify who joins. Someone already signed in can still play if Firebase is unreachable. Signed out, Tideline games are kept in the device list until the person adds them to an account, and blackjack hands (`S.free`) have no bet and never touch the wallet or storage.
@@ -110,7 +114,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - Give it its own folder, `games/<name>/`, with its own data, engine, UI and tests, and a box in the cupboard: an entry in `GAMES` in `js/home.js` and its colours and lettering in `css/games.css`.
 - Old Tideline invite links look like `/?join=CODE`. The root page sends them on to `games/tideline/`.
 - Every game has the same header, `<header class="topbar">` (styled in `css/site.css`): back, name, balance, then a menu with its tutorial, rules card, past games if it keeps them, who’s online and account. Back is a `.btn.small.back` and goes one step: “All games” (`../../`) normally, or out of the table or game while in one. Disable menu items that can’t be used during a game rather than hiding them.
-- Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games. Poker uses `rack-poker-`, blackjack `blackjack-`.
+- Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*`, `slack-water-muted` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games. Poker uses `rack-poker-`, blackjack `blackjack-`.
 - Past games: call `gameHistory('<name>')`, write that game's own version of `record.js`, and add the name to `HISTORIES` in `account.js`, or deleting an account leaves its games behind. The stored fields a list needs (`game`, `at`, `players`, `you`) are the same for every game. Poker and blackjack keep no past games.
 - Share code only once two games need it.
 - Each game needs a tutorial, a rules card and a headless simulation test, and `npm test` should run them all.

@@ -5,6 +5,7 @@ import { newGame, createGame, score, card, quote, goalPoints, places } from '../
 import { EXAMPLE, rulesHTML } from '../rules.js';
 import { bot } from '../bot.js';
 import { hideFrom, checkState } from '../online.js';
+import { SOUNDS, samples, heard } from '../sound.js';
 
 for (const c of CARDS) { assert(powerText(c.power), c.name); assert(EFFECTS[effectOf(c.power)], c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
 assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);
@@ -66,3 +67,14 @@ assert.deepEqual(goalPoints([3, 2, 1], 0), [4, 2, 0]); assert.deepEqual(goalPoin
 assert.deepEqual(goalPoints([3, 1, 1], 1), [5, 3, 3]); assert.deepEqual(goalPoints([0, 0], 0), [0, 0]);
 assert.deepEqual(places([3, 3, 1]), [1, 1, 3]);
 A.tally.forEach((n, m) => assert.deepEqual(A.players.map(p => p.goals[m]), goalPoints(n, m))); assert.equal(A.tally.length, 4);
+
+// Sounds: each can be heard, and each thing that happens plays its own, in the order it lands.
+for (const [name, sound] of Object.entries(SOUNDS)) { const d = samples(sound); assert(d.every(Number.isFinite) && Math.abs(Math.max(...d.map(Math.abs)) - sound[0]) < .001, `${name} can be heard and is as loud as it should be`); }
+const seat = (o = {}) => ({ food: { p: 1, a: 1, s: 1 }, hand: 4, goals: 0, shore: { 5: { zi: 0, young: 0, shoal: 0 } }, ...o });
+const names = (a, b, tide = 0) => heard({ tide: 0, players: [seat(), a] }, { tide, players: [seat(), b] }).map(s => s[0]).join(' ');
+assert.equal(names(seat(), seat()), '');
+assert.equal(names(seat(), seat({ hand: 3, food: { p: 0, a: 1, s: 1 }, shore: { ...seat().shore, 9: { zi: 1, young: 0, shoal: 0 } } })), 'settle');
+assert.equal(names(seat(), seat({ shore: { 5: { zi: 1, young: 0, shoal: 0 } } })), 'settle');
+assert.equal(names(seat(), seat({ shore: { 5: { zi: 0, young: 1, shoal: 1 } } })), 'young card');
+assert.equal(names(seat(), seat({ hand: 6, food: { p: 3, a: 1, s: 0 } })), 'card card food food');
+assert.equal(names(seat(), seat(), 1), 'tide'); assert.equal(names(seat(), seat({ goals: 1 })), 'moon');

@@ -17,11 +17,14 @@ import { shoreScene } from './shore-scene.js';
 import { rulesHTML } from './rules.js';
 import { before, after, resetMotion } from './motion.js';
 import { STEPS, tutorialGame } from './tutorial.js';
+import { fit } from './fit.js';
+import { unlock, mute } from './sound.js';
 
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const SAVE = 'slack-water-save';
+const SAVE = 'slack-water-save', MUTED = 'slack-water-muted';
+const muted = { get() { try { return !!localStorage.getItem(MUTED); } catch { return false; } }, set(on) { try { if (on) localStorage.setItem(MUTED, '1'); else localStorage.removeItem(MUTED); } catch { /* storage blocked: lasts until the page closes */ } } };
 const store = { get() { try { return JSON.parse(localStorage.getItem(SAVE)); } catch { return null; } }, set(S) { try { localStorage.setItem(SAVE, JSON.stringify(S)); } catch { /* storage blocked: play on without saving */ } }, clear() { try { localStorage.removeItem(SAVE); } catch { /* same */ } } };
 
 // The name a guest joined with. Finding one for the room in the address means a reload can rejoin by itself.
@@ -121,7 +124,7 @@ function peek(el, held = false) { // held: opened by touch, so a tap on the pop-
 const peekSpot = () => peeked && document.querySelector(`[data-at="${peeked}"]`);
 function placePeek() {
   const el = peekSpot(); if (!el) return;
-  const box = $('#peek'), r = el.getBoundingClientRect(), w = box.offsetWidth, h = box.offsetHeight, gap = 8;
+  const box = $('#peek'), r = el.getBoundingClientRect(), { width: w, height: h } = box.getBoundingClientRect(), gap = 8;
   let x = r.left + r.width / 2 - w / 2, y;
   if (el.matches('.card')) y = $('#tray').getBoundingClientRect().top - h - gap; // clear of the tray, so the secret note stays readable
   else if (r.top - h - gap >= 4) y = r.top - h - gap;
@@ -130,8 +133,8 @@ function placePeek() {
     y = r.top + r.height / 2 - h / 2;
     if (r.right + gap + w <= innerWidth - gap) x = r.right + gap; else if (r.left - gap - w >= gap) x = r.left - gap - w; else y = r.bottom + gap;
   }
-  box.style.left = Math.max(gap, Math.min(x, innerWidth - w - gap)) + 'px';
-  box.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) + 'px';
+  box.style.left = Math.max(gap, Math.min(x, innerWidth - w - gap)) / fit + 'px'; // the pop-out is scaled too
+  box.style.top = Math.max(4, Math.min(y, innerHeight - h - 4)) / fit + 'px';
 }
 // An empty deck refills from the missed hunts, so say when a draw is still possible.
 const deckLeft = () => S.deck.length ? `${S.deck.length} left` : S.discard.length ? `0 left, plus ${plural(S.discard.length, 'discard')}` : 'Empty';
@@ -548,6 +551,9 @@ function learn() {
 }
 
 /* ---------- input ---------- */
+const showMuted = on => { mute(on); $('#mute').textContent = on ? 'Unmute' : 'Mute'; };
+showMuted(muted.get());
+for (const type of ['click', 'keydown']) document.addEventListener(type, unlock, true);
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return;
   const d = b.dataset;
@@ -577,6 +583,7 @@ document.addEventListener('click', e => {
   switch (b.id) {
     case 'begin': return begin();
     case 'copy': return copyLink();
+    case 'mute': { const on = b.textContent === 'Mute'; muted.set(on); return showMuted(on); }
     case 'learn': return learn();
     case 'resume': { step = -1; const s = store.get(); if (s?.v !== 1) return renderHome(); oneHere(s); return s.players.some(p => p.remote) ? resumeRoom(s) : start(s); }
     case 'unpick': picked = null; return render();
@@ -603,7 +610,7 @@ document.addEventListener('focusin', () => { if (focused()) peek(focused()); });
 document.addEventListener('focusout', e => { if (e.target.matches('.card, .creature') && !$('#peek').classList.contains('held')) peek(null); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') peek(null); });
 document.addEventListener('scroll', placePeek, { capture: true, passive: true });
-new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').offsetHeight + 'px')).observe($('#tray'));
+new ResizeObserver(() => document.documentElement.style.setProperty('--tray', $('#tray').getBoundingClientRect().height + 'px')).observe($('#tray'));
 $('#rules').innerHTML = rulesHTML;
 $('#scene').innerHTML = shoreScene();
 const invited = cleanRoom(new URLSearchParams(location.search).get('join'));

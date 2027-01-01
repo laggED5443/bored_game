@@ -1,4 +1,4 @@
-// Sound effects for the card tables, made in code: no audio files. Nothing here touches the page until unlock() is called.
+// Sound effects for the games, made in code: no audio files. Nothing here touches the page until unlock() is called.
 // A sound is a list of layers: N is filtered noise (paper, felt), T is a tone that dies away (clay, wood, bells).
 // t: start, d: length in seconds, f to f2: pitch, g: loudness, a: fade in, q: how narrow the noise is, h: strength of each overtone.
 const RATE = 44100;
@@ -10,7 +10,7 @@ export const chip = (t, g = 1, p = 1) => [N(t, .012, 5200, 1, g * .6), T(t, .07,
 export const thud = (t, g, f) => [T(t, .11, f, g, f * .55), N(t, .05, 420, .8, g * .7)];
 export const tune = (notes, gap, d, h, g = .5) => notes.map((f, i) => T(i * gap, d, f, g, f, h));
 
-// Loudness, semitones up or down, layers. These are heard in both games; each adds its own with addSounds().
+// Loudness, semitones up or down, layers. These are heard in both card games; each game adds its own with addSounds().
 export const SOUNDS = {
   bet: [.6, 0, [...thud(0, .8, 190), ...chip(.01, .35, .8)]],
   shuffle: [.5, -3, many(34, i => N(i * .017 + (i % 3) * .003, .022, 2600 + i * 45, 1.2, .5 + .5 * Math.sin(i / 34 * Math.PI)))],
