@@ -1,5 +1,6 @@
 // The blackjack table: bets, drawing, and keeping an unfinished hand through a reload.
 import { initSite, $, draw, gamePlayed } from '../../js/site.js';
+import { initPeople } from '../../js/people-ui.js';
 import { current, watch } from '../../js/account.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
 import { cardHTML, shuffled, suitMark, SUITS } from '../../js/cards.js';
@@ -129,4 +130,5 @@ $('#rules').innerHTML = `<div class="rules-top"><h2 id="rules-h">How to play bla
 watchWallet(render);
 watch(() => { if (step < 0) { S = null; paid = false; } render(); open(); });
 initSite({ playing: () => step >= 0 });
+initPeople({ game: () => 'blackjack', playing: () => step >= 0 || !!S && !paid, hint: 'To invite someone, open a table in <a href="../poker/">Rack Poker</a> or <a href="../tideline/">Tideline</a> first.' });
 render(); open();

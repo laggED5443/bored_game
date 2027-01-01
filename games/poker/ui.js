@@ -1,6 +1,7 @@
 // The poker page: the lobby, hosting or joining a table, drawing it, and keeping chips level with the wallet.
 // Everyone draws from view(): the host from its own table, guests from what the host sends.
 import { initSite, $, esc, draw, toast, gamePlayed } from '../../js/site.js';
+import { initPeople } from '../../js/people-ui.js';
 import { current, watch } from '../../js/account.js';
 import { requireAccount } from '../../js/account-ui.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
@@ -216,7 +217,7 @@ function paint() {
   const was = document.activeElement?.closest('#act');
   if (draw($('#act'), actHTML(me)) && (was || document.activeElement === document.body) && options(V, V.you)) $('#act [data-do=call]')?.focus({ preventScroll: true });
   const link = mode === 'host' && `${location.origin}${location.pathname}?join=${room}`, others = V.players.some((p, i) => p && i), count = V.players.filter(p => p && !p.out).length;
-  draw($('#hostbar'), mode !== 'host' ? '' : V.closing ? '<b>Closing once this hand is over.</b>' : `${V.going ? '' : `<button class="btn main" id="begin" ${count < 2 ? 'disabled' : ''} style="color:#fff">Deal the first hand</button>`}<b>${{ connecting: 'Opening the table…', offline: 'Can’t reach the matchmaking service. Trying again…', failed: '' }[status] ?? (others ? 'Keep this page open: the table runs here.' : 'Send this link, and keep this page open.')}</b><div class="invite"><input readonly aria-label="Invite link" id="link" value="${esc(link)}"><button class="btn small" id="copy">Copy link</button></div>`);
+  draw($('#hostbar'), mode !== 'host' ? '' : V.closing ? '<b>Closing once this hand is over.</b>' : `${V.going ? '' : `<button class="btn main" id="begin" ${count < 2 ? 'disabled' : ''} style="color:#fff">Deal the first hand</button>`}<b>${{ connecting: 'Opening the table…', offline: 'Can’t reach the matchmaking service. Trying again…', failed: '' }[status] ?? (others ? 'Keep this page open: the table runs here.' : 'Send this link, and keep this page open.')}</b><div class="invite"><input readonly aria-label="Invite link" id="link" value="${esc(link)}"><button class="btn small" id="copy">Copy link</button></div><button class="btn small" data-people>Invite someone online</button>`);
   const c = mode === 'learn' ? coach(V) : null; $('#coach').hidden = !c;
   if (c) draw($('#coach'), `<h3>${c.title}</h3><p>${c.text}</p>${c.last ? '<div><button class="btn small main" id="practised">Back to the lobby</button></div>' : ''}`);
   seenHand = V.hand; seenBoard = V.board.length;
@@ -282,5 +283,6 @@ async function start() {
 watchWallet(() => paint());
 watch(me => { if (!me && mode && mode !== 'learn') { stack = null; home(); } start(); });
 initSite({ playing: () => !!mode, invited: () => !!askedRoom() });
+initPeople({ game: () => mode && mode !== 'learn' ? 'poker' : '', playing: () => !!mode, table: () => V && !lost && !V.closing && (mode === 'host' || mode === 'guest') ? { game: 'poker', room } : null, hint: 'Open a table first, then invite people from here.' });
 paint(); start();
 addEventListener('beforeunload', e => { if (mode === 'host' && V?.players.some((p, i) => p && i) || mode && mode !== 'learn' && inPlay()) e.preventDefault(); });

@@ -7,6 +7,7 @@ import { gameHistory } from '../../js/history.js';
 import { accountHistory } from '../../js/sync.js';
 import { current as signedIn, watch, remoteGames } from '../../js/account.js';
 import { initAccount, requireAccount, refresh as refreshAccount } from '../../js/account-ui.js';
+import { initPeople } from '../../js/people-ui.js';
 import { gamePlayed, showBucks } from '../../js/site.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
@@ -599,6 +600,7 @@ initAccount({
   forget: () => { leaving?.clear(); leaving = null; renderHome(); },
 });
 showBucks();
+initPeople({ game: () => S && !past ? 'tideline' : '', playing: () => !!(S || guest || lobby), table: () => lobby && !lobby.S && net ? { game: 'tideline', room: net.room } : null, hint: 'Press “Invite a friend” on an empty seat first, then invite people from here.' });
 addEventListener('online', () => pastGames.sync?.());
 renderHome();
 enter();

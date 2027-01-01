@@ -27,6 +27,12 @@ There is no build step and nothing to install.
 2. In the repository, open Settings, then Pages.
 3. Choose "Deploy from a branch", pick `main` and `/ (root)`, and save.
 
+## Who's online
+
+Signed-in players can see who is on the site or was in the last week, and invite them to a table. Anyone can hide from the list. Admins still see them.
+
+To make someone an admin, open the Firebase console. Copy their User UID from Authentication, then in Firestore create a collection `admins` with a document whose ID is that UID. The document can be empty.
+
 ## Online play
 
 The host's browser runs the game and friends connect to it directly over WebRTC. The free public PeerJS service introduces the browsers. To use your own server, edit `js/config.js`. The host must keep the page open; if it reloads, "Resume saved game" in Tideline and "Go back to it" in Rack Poker reopen the same room. A guest who reloads rejoins their seat automatically.

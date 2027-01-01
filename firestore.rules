@@ -47,6 +47,35 @@ service cloud.firestore {
         allow delete: if me(uid) && !existsAfter(user(uid));
       }
     }
+
+    // Who has been on the site lately. People who hide are in unseen instead, which only an admin can read.
+    // An admin is anyone with a document in admins, named after their user id and made by hand in the Firebase console.
+    function admin() { return request.auth != null && exists(/databases/$(db)/documents/admins/$(request.auth.uid)); }
+    function named(uid) { return request.resource.data.name == get(user(uid)).data.name; }
+    function beat(uid) { return me(uid) && named(uid) && request.resource.data.keys().hasOnly(['name', 'game', 'at'])
+      && request.resource.data.game in ['', 'tideline', 'poker', 'blackjack'] && request.resource.data.at == request.time; }
+    match /admins/{uid} { allow get: if me(uid); }
+    match /online/{uid} {
+      allow get: if me(uid);
+      allow list: if request.auth != null && request.query.limit <= 60;
+      allow create, update: if beat(uid) && !existsAfter(/databases/$(db)/documents/unseen/$(uid));
+      allow delete: if me(uid);
+    }
+    match /unseen/{uid} {
+      allow get: if me(uid);
+      allow list: if admin() && request.query.limit <= 60;
+      allow create, update: if beat(uid) && !existsAfter(/databases/$(db)/documents/online/$(uid));
+      allow delete: if me(uid);
+    }
+    // Invitations to a table. One from each person, so nobody can pile them up.
+    match /users/{uid}/invites/{from} {
+      allow read: if me(uid);
+      allow delete: if me(uid) || me(from);
+      allow create, update: if me(from) && from != uid && named(from) && exists(user(uid))
+        && request.resource.data.keys().hasOnly(['name', 'game', 'room', 'at']) && request.resource.data.at == request.time
+        && request.resource.data.game in ['tideline', 'poker'] && request.resource.data.room is string && request.resource.data.room.matches('^[a-z0-9]{4,12}$')
+        && (resource == null || request.time > resource.data.at + duration.value(5, 's'));
+    }
     match /usernames/{name} {
       allow get: if true; // to say a name is taken. Holds no email
       allow create: if me(request.resource.data.uid) && request.resource.data.keys().hasOnly(['uid'])

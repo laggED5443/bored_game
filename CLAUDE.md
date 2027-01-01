@@ -26,6 +26,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `js/wallet.js` | Quantabucks: bets, payouts, the daily bonus |
 | `js/cards.js` | The 52-card server rack deck, its art and shuffling |
 | `js/rooms.js` | WebRTC host and guest. Knows no game |
+| `js/people.js`, `js/people-ui.js` | Who's online, hiding, and invitations to a table |
 | `js/history.js` | Stores finished games on the device |
 | `js/account.js` | Accounts and stored games on Firebase. No DOM |
 | `js/account-ui.js` | The account dialog |
@@ -71,6 +72,14 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - **Poker chips follow the seat.** Each person's browser keeps its held amount level with its stack, and settles it on leaving, going bust or the table closing. Closing waits for the hand to finish.
 - **`view()` is the only way state leaves the host.** A new secret must be hidden there, and a new field must be added to `checkView()`. Seats change hands mid-game, so `gone` players' cards belong to nobody.
 - Card numbers are positions (`suit * 13 + rank`), and `RANKS` and `SUITS` must keep their order: saved hands and tables use them.
+
+## Things to keep true: who's online
+
+- **Hidden people are in `unseen`, not `online`**, and only admins can read it. Never copy them anywhere others can read, and keep telling people that an admin still sees them.
+- **Admins are documents in `admins`**, named after the user id and made by hand in the Firebase console. This repo is public, so never put an admin's id or email in it.
+- Nothing is sent until the account says whether the person hides. A refused update means they hid on another device.
+- Pages check for invitations every 30 s and report in every 2 min, to stay within Firebase's free daily limits. Work out the reads before making either faster.
+- Every page calls `initPeople()`. Its `table()` gives the room others can be invited to.
 
 ## Things to keep true: Tideline and accounts
 

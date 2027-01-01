@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 8080 --bind 127.0.0.1",
-    "test": "node games/tideline/test/simulate.js && node games/blackjack/test/simulate.js && node games/poker/test/simulate.js && node games/tideline/test/history.js && node test/sync.js && node test/wallet.js && node test/room.js && node games/tideline/test/levels.js"
+    "test": "node games/tideline/test/simulate.js && node games/blackjack/test/simulate.js && node games/poker/test/simulate.js && node games/tideline/test/history.js && node test/sync.js && node test/wallet.js && node test/people.js && node test/room.js && node games/tideline/test/levels.js"
   }
 }

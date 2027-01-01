@@ -74,6 +74,8 @@ export const deleteAccount = password => quietly(async () => {
     const some = await F.getDocs(F.query(played(u.uid, g), F.limit(400))); if (some.empty) break;
     const b = F.writeBatch(db); some.forEach(d => b.delete(d.ref)); await b.commit();
   }
+  const asked = await F.getDocs(F.collection(db, 'users', u.uid, 'invites')), gone = F.writeBatch(db); asked.forEach(x => gone.delete(x.ref));
+  await gone.delete(F.doc(db, 'online', u.uid)).delete(F.doc(db, 'unseen', u.uid)).commit();
   const d = await F.getDoc(userDoc(u.uid));
   if (d.exists()) await F.writeBatch(db).delete(F.doc(db, 'users', u.uid, 'wallet', 'main')).delete(userDoc(u.uid)).delete(nameDoc(d.data().name)).commit();
   await A.deleteUser(u); set(null);
