@@ -1,0 +1,12 @@
+body{background:#8c2a24;color:#fff}header,dialog{color:var(--ink)}
+main{display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:20px 16px 26px;--card:clamp(76px,min(11vw,15vh),124px)}
+.hand{display:flex;flex-direction:column;align-items:center;gap:10px;min-width:0}.fan{display:flex;justify-content:center;min-height:calc(var(--card)*1.4)}.fan .pc+.pc{margin-left:calc(var(--card)*-.42)}
+.slot{width:var(--card);aspect-ratio:5/7;border:2px dashed #ffffff8c;border-radius:9px}.fan .slot+.slot{margin-left:10px}
+.count{font-weight:750;font-size:17px;text-align:center}.count b{display:inline-block;min-width:38px;padding:1px 10px;margin-right:6px;border-radius:14px;background:#fff;color:#8c2a24;font-size:20px}
+.motto{text-align:center;font-size:clamp(17px,2.4vw,25px);font-stretch:75%;font-weight:700;color:#ffd9a8}
+#hands{display:flex;flex-wrap:wrap;justify-content:center;gap:16px 40px}.hand.on .count b{background:var(--gold);color:var(--ink)}.hand.wait{opacity:.6}
+.split{--card:clamp(60px,min(9vw,12vh),98px)}
+.controls{text-align:center}#say{font-size:clamp(20px,2.6vw,27px);font-weight:750;min-height:1.5em;margin-bottom:10px}
+#controls,#bet{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px}#controls .btn{color:var(--ink);min-height:46px;font-size:17px}#controls .btn.main{color:#fff;border-color:#fff}#controls .btn.main:hover:not(:disabled){color:#fff}
+#bet label{font-weight:650}#bet input{width:150px;height:46px;font-size:19px;margin-left:6px}
+main:has(#coach:not([hidden])) .motto{display:none}

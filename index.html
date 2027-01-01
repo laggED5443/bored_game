@@ -3,65 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tideline</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23a59db0'/%3E%3Cpath d='M0 15q8-6 16 0t16 0v10a7 7 0 0 1-7 7H7a7 7 0 0 1-7-7z' fill='%23147f8c'/%3E%3C/svg%3E">
+<title>Bored game</title>
+<script>/* Invite links from when Tideline lived here */ if (new URLSearchParams(location.search).has('join')) location.replace('games/tideline/' + location.search);</script>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2312303a'/%3E%3Crect x='7' y='7' width='8' height='8' rx='2' fill='%2335a5a8'/%3E%3Crect x='17' y='7' width='8' height='8' rx='2' fill='%23f0c43c'/%3E%3Crect x='7' y='17' width='18' height='8' rx='2' fill='%23d4574a'/%3E%3C/svg%3E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/site.css">
+<link rel="stylesheet" href="css/games.css">
 </head>
 <body>
-<main id="home">
-  <div class="home-sea" id="scene" aria-hidden="true"></div>
-  <div class="home-in">
-    <div class="home-top">
-      <h1>Tideline</h1>
-      <div class="home-actions">
-        <button class="btn main solo" id="resume" hidden>Resume saved game</button>
-        <button class="btn solo" id="learn">Learn by playing</button>
-        <button class="btn" data-rules>Rules card</button>
-        <button class="btn solo" id="past" hidden>Past games</button>
-        <button class="btn" id="account-open">Sign in</button>
-      </div>
-    </div>
-    <h2 class="sr">Players</h2>
-    <ul class="table" id="table"></ul>
-    <div class="bar">
-      <button class="btn main big" id="begin">Start game</button>
-      <p id="table-status" role="status"></p>
-      <div class="invite" id="invite" hidden><input readonly aria-label="Invite link" id="link"><button class="btn" id="copy">Copy link</button></div>
-      <button class="btn" id="again" hidden>Leave</button>
-      <form id="join"><label for="room">Have a code?</label><input id="room" required autocomplete="off" autocapitalize="none" spellcheck="false"><button class="btn" type="submit">Join</button></form>
-    </div>
-  </div>
+<header class="site"><h1>Bored game</h1><span data-bucks hidden></span><button class="btn" id="account-open">Sign in</button></header>
+<p id="daily" role="status">&nbsp;</p>
+<main class="games">
+  <a class="game tideline" href="games/tideline/"><div><h2>Tideline</h2><p>Build a shore of sea creatures around a moving tide.</p><small>2 to 4 players, with friends or the computer</small></div><span class="show" id="show-tideline" aria-hidden="true"></span></a>
+  <a class="game poker" href="games/poker/"><div><h2>Rack Poker</h2><p>Texas hold’em with a deck of server racks. Open a table and send your friends the link.</p><small>2 to 6 players online, for Quantabucks</small></div><span class="show" id="show-poker" aria-hidden="true"></span></a>
+  <a class="game blackjack" href="games/blackjack/"><div><h2>Blackjack</h2><p>Get closer to 21 than a dealer who always holds on 17.</p><small>You against the computer, for Quantabucks</small></div><span class="show" id="show-blackjack" aria-hidden="true"></span></a>
 </main>
-<div id="game" hidden>
-  <header>
-    <strong class="brand">Tideline</strong>
-    <div id="tide"></div>
-    <nav><button class="btn small" data-rules>Rules card</button><button class="btn small" id="quit">Leave game</button></nav>
-  </header>
-  <div class="cols">
-    <section class="left" aria-label="Shore">
-      <div id="goalbar"></div>
-      <div id="prompt" aria-live="polite"></div>
-      <div class="boardrow"><div id="boardname"></div><div id="when"></div></div>
-      <div id="strand"></div>
-      <div id="shore" class="shore"><div class="water" id="water"></div><div id="zones" class="zones"></div></div>
-    </section>
-    <aside>
-      <div id="players"></div>
-      <div id="goals"></div>
-      <div id="log"></div>
-    </aside>
-  </div>
-  <section id="tray" aria-label="Cards"><div id="cardinfo" aria-live="polite"></div><div class="duo"><div id="hand"></div><div id="market"></div></div></section>
-  <div id="coach" role="region" aria-label="Tutorial" hidden></div>
-</div>
-<div id="peek" role="tooltip" hidden></div>
-<div id="fx" aria-hidden="true"></div>
-<dialog id="rules" aria-labelledby="rules-h"></dialog>
-<dialog id="modal"></dialog>
 <dialog id="account" aria-label="Account"></dialog>
-<script type="module" src="js/ui.js"></script>
+<script type="module" src="js/home.js"></script>
 </body>
 </html>

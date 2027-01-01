@@ -1,10 +1,10 @@
 // Plays whole games headlessly and checks the rules hold. Run with: npm test
 import assert from 'node:assert/strict';
-import { CARDS, deckFor, FAMILIES, EFFECTS, effectOf, powerText, POOLS } from '../js/data.js';
-import { newGame, createGame, score, card, quote, goalPoints, places } from '../js/engine.js';
-import { EXAMPLE, rulesHTML } from '../js/rules.js';
-import { bot } from '../js/bot.js';
-import { hideFrom, checkState } from '../js/online.js';
+import { CARDS, deckFor, FAMILIES, EFFECTS, effectOf, powerText, POOLS } from '../data.js';
+import { newGame, createGame, score, card, quote, goalPoints, places } from '../engine.js';
+import { EXAMPLE, rulesHTML } from '../rules.js';
+import { bot } from '../bot.js';
+import { hideFrom, checkState } from '../online.js';
 
 for (const c of CARDS) { assert(powerText(c.power), c.name); assert(EFFECTS[effectOf(c.power)], c.name); assert(FAMILIES[c.fam], c.name); assert(c.zones.every(z => z >= 0)); }
 assert.equal(new Set(CARDS.map(c => c.name)).size, CARDS.length);

@@ -1,0 +1,24 @@
+:root{--ink:#12303a;--foam:#f3f8f8;--mist:#dbe6e8;--rock:#a59db0;--rock2:#8d849b;--water:#147f8c;--deep:#0d4a66;--pink:#c2255c;--gold:#f0c43c;--line:#b8c9cd}
+*{box-sizing:border-box}
+body{margin:0;background:var(--mist);color:var(--ink);font:400 15px/1.45 "Bricolage Grotesque",system-ui,sans-serif}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}h3{font-size:15px;font-weight:700}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.btn{background:var(--foam);border:2px solid var(--ink);border-radius:22px;padding:8px 18px;font-weight:650;cursor:pointer}
+a.btn{display:inline-flex;align-items:center;text-decoration:none;color:inherit}
+.btn:hover:not(:disabled){background:var(--gold)}
+.btn.main{background:var(--ink);color:#fff}.btn.main:hover{background:var(--deep)}
+.btn.small{padding:3px 12px;font-size:14px}.btn.quiet{border-color:transparent;text-decoration:underline;background:none}
+dialog{border:0;border-radius:20px;padding:24px 28px;color:var(--ink);background:var(--foam);max-width:min(1060px,94vw);max-height:92vh}
+dialog::backdrop{background:#0d2f3ab3}#modal{max-width:min(760px,94vw)}#modal h2{margin-bottom:10px;font-size:26px;line-height:1.15}#modal p{margin:12px 0 4px}
+.rules-top{display:flex;justify-content:space-between;align-items:center;gap:8px 16px;margin-bottom:12px}
+.invite{display:flex;gap:8px}.invite input{flex:1;min-width:0;border:2px solid var(--line);border-radius:8px;padding:4px 10px;background:#fff}
+#account{width:min(440px,94vw)}#account h2{font-size:26px;line-height:1.15}#account p{margin:10px 0}#account p:empty{display:none}#account form{display:grid;gap:12px;margin-top:10px}#account form p{margin:0}#account label{font-weight:650}#account label small{display:block;font-weight:400}
+#account input{display:block;width:100%;margin:5px 0;height:40px;padding:4px 10px;border:2px solid var(--line);border-radius:8px;background:#fff;font-weight:400}#account form .main{justify-self:start}.links{display:flex;flex-wrap:wrap;gap:4px;margin-left:-12px}.alert{color:var(--pink);font-weight:650}.said{font-weight:650}
+
+/* Quantabucks */
+.bucks{display:inline-flex;align-items:center;gap:7px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap}.bucks svg{width:22px;height:22px;flex:none}
+#toast{position:fixed;inset:62px auto auto 50%;pointer-events:none;translate:-50% 0;margin:0;border:0;border-radius:26px;padding:12px 24px;background:var(--gold);color:var(--ink);font-weight:700;box-shadow:0 6px 22px #0006;max-width:92vw}
+@media(prefers-reduced-motion:no-preference){#toast:popover-open{animation:rise .35s cubic-bezier(.2,.8,.3,1)}@keyframes rise{from{transform:translateY(-40px);opacity:0}}}

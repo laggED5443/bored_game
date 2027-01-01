@@ -1,6 +1,7 @@
 // The table before an online game: looking, sitting, leaving, and closing it to start. PeerJS is replaced by plain objects.
 import assert from 'node:assert/strict';
-import { hostRoom, checkTable } from '../js/online.js';
+import { hostRoom } from '../js/rooms.js';
+import { checkTable } from '../games/tideline/online.js';
 
 let peer;
 class Peer { constructor() { this.on = (k, f) => { (this.f ||= {})[k] = f; }; peer = this; } destroy() {} }
@@ -13,7 +14,7 @@ function visitor(token) {
   return { got, c, say: t => f.data({ t, token: token.padEnd(24, 'x'), name: token }), last: () => got.at(-1) };
 }
 const room = () => {
-  const changed = [], net = hostRoom({ room: 'test', seats: new Map([[2, {}], [3, {}]]), onStatus() {}, onChange: i => changed.push(i),
+  const changed = [], net = hostRoom({ prefix: 't-', room: 'test', seats: new Map([[2, {}], [3, {}]]), onStatus() {}, onChange: i => changed.push(i),
     table: you => ({ you, seats: [{ kind: 'host', name: 'Host' }, null, ...[2, 3].map(i => ({ kind: net.here(i) ? 'friend' : 'open', name: net.seats.get(i)?.name }))] }) });
   return { net, changed };
 };

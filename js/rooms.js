@@ -1,9 +1,9 @@
-// Online play. The host's browser runs the game; friends connect straight to it.
-// Messages are plain JSON. Nothing that arrives is trusted: see checks on both sides.
-import { CARDS, FOODS, GOALS, NOTES, MAX_PLAYERS } from './data.js';
+// Online rooms, shared by every game. The host's browser runs the game; friends connect straight to it.
+// Messages are plain JSON. Nothing that arrives is trusted: each game checks what its own messages hold.
+// prefix: keeps one game's rooms and seat keys apart from another's.
 import { peerOptions } from './config.js';
 
-const PREFIX = 'slack-water-', LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
 const PING = 4000, SILENT = 20000, RETRY = 3000;
 const code = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => LETTERS[b % LETTERS.length]).join('');
 export const newRoom = () => code(8);
@@ -13,7 +13,7 @@ export const cleanName = s => String(s || '').replace(/\s+/g, ' ').trim().slice(
 let loading;
 function loadPeer() {
   return loading ||= new Promise((ok, no) => {
-    const s = document.createElement('script'); s.src = 'vendor/peerjs.min.js';
+    const s = document.createElement('script'); s.src = new URL('../vendor/peerjs.min.js', import.meta.url).href;
     s.onload = () => ok(window.Peer); s.onerror = () => { loading = null; no(new Error('Online play could not load')); };
     document.head.append(s);
   });
@@ -24,7 +24,7 @@ const post = (c, m) => { try { if (c?.open) c.send(m); } catch { /* closing: the
 // seats: Map of seat number -> { name, token }. Tokens let a friend reclaim a seat after a reload.
 // Until begin(), people with the link can look at the table before sitting down. table(seat) gives what to show them,
 // with seat null for someone only looking. resuming: the seats belong to people from a saved game, so leaving keeps them.
-export function hostRoom({ room, seats, resuming = false, table, onChange, onStatus }) {
+export function hostRoom({ prefix, room, seats, resuming = false, table, onChange, onStatus, onSay }) {
   let peer, closed = false, serial = 0, gathering = true;
   const lookers = new Map(); // connection -> when it was last heard
   const fresh = s => ({ name: '', token: null, ...s, conn: null, heard: 0, pending: null });
@@ -55,6 +55,7 @@ export function hostRoom({ room, seats, resuming = false, table, onChange, onSta
     if (!hit) return;
     const s = hit[1]; s.heard = Date.now();
     if (m.t === 'bye' && gathering) { s.conn = null; if (!resuming) { s.token = null; s.name = ''; } onChange(hit[0]); return; }
+    if (m.t === 'say') { onSay?.(hit[0], m.v); return; }
     if (m.t === 'answer' && s.pending && m.n === s.pending.msg.n) {
       if (s.pending.check(m.v)) { const p = s.pending; s.pending = null; p.resolve(m.v); }
       else post(c, s.pending.msg); // not a legal choice: ask again
@@ -63,7 +64,7 @@ export function hostRoom({ room, seats, resuming = false, table, onChange, onSta
   loadPeer().then(Peer => {
     const open = () => {
       if (closed) return;
-      peer = new Peer(PREFIX + room, peerOptions);
+      peer = new Peer(prefix + room, peerOptions);
       peer.on('open', () => onStatus('open'));
       peer.on('connection', c => { c.on('data', m => receive(c, m)); c.on('close', () => lost(c)); c.on('error', () => lost(c)); });
       peer.on('disconnected', () => { if (!closed) { onStatus('offline'); setTimeout(() => { if (!closed && !peer.destroyed && peer.disconnected) peer.reconnect(); }, RETRY); } });
@@ -79,6 +80,8 @@ export function hostRoom({ room, seats, resuming = false, table, onChange, onSta
     room, seats,
     add(seat) { seats.set(seat, fresh()); },
     showTable() { for (const [seat, s] of seats) post(s.conn, { t: 'table', ...table(seat) }); for (const c of lookers.keys()) post(c, { t: 'table', ...table(null) }); },
+    // Empties a seat but lets the person go on watching, for games where people come and go.
+    vacate(seat) { const s = seats.get(seat); if (!s) return; if (s.conn) lookers.set(s.conn, Date.now()); seats.set(seat, fresh()); },
     // Closes the table. order: the old seat numbers in playing order, since empty seats are left out of the game.
     begin(order) {
       gathering = false;
@@ -97,8 +100,9 @@ export function hostRoom({ room, seats, resuming = false, table, onChange, onSta
 
 /* ---------- guest ---------- */
 // sit: whether to take a seat at once, or only look at the table until sit() is called.
-export function joinRoom({ room, name, sit = true, onMessage, onStatus }) {
-  const key = 'slack-water-seat-' + room;
+// reseat: whether a dropped connection may take a new seat if the old one is gone. Off where a seat costs something.
+export function joinRoom({ prefix, room, name, sit = true, reseat = true, onMessage, onStatus }) {
+  const key = `${prefix}seat-${room}`;
   let token; try { token = localStorage.getItem(key); } catch { /* storage blocked */ }
   if (!token) { token = code(24); try { localStorage.setItem(key, token); } catch { /* a reload will lose the seat */ } }
   let peer, conn, closed = false, heard = 0, timer;
@@ -115,12 +119,13 @@ export function joinRoom({ room, name, sit = true, onMessage, onStatus }) {
     p.on('error', e => fail(e.type === 'peer-unavailable' ? 'noroom' : 'lost'));
     p.on('open', () => {
       if (p !== peer || conn) return;
-      const c = conn = p.connect(PREFIX + room, { reliable: true, serialization: 'json' });
+      const c = conn = p.connect(prefix + room, { reliable: true, serialization: 'json' });
       c.on('open', () => { heard = Date.now(); greet(); });
       c.on('data', m => {
         if (c !== conn || closed || !m || typeof m !== 'object') return;
         heard = Date.now();
         if (m.t === 'ping') return post(c, { t: 'pong' });
+        if (m.t === 'welcome' && !reseat) sit = false;
         if (['full', 'elsewhere', 'replaced'].includes(m.t)) shut();
         onMessage(m);
       });
@@ -129,53 +134,7 @@ export function joinRoom({ room, name, sit = true, onMessage, onStatus }) {
   }
   const beat = setInterval(() => { if (!closed && Date.now() - heard > SILENT) { onStatus('lost'); clearTimeout(timer); dial(); } }, PING);
   dial();
-  return { answer: (n, v) => post(conn, { t: 'answer', n, v }), close: shut,
+  return { answer: (n, v) => post(conn, { t: 'answer', n, v }), say: v => post(conn, { t: 'say', v }), close: shut,
     sit() { sit = true; greet(); },
     leave() { post(conn, { t: 'bye' }); shut(); } }; // gives the seat back, where close() keeps it for a reload
-}
-
-/* ---------- what each side may see ---------- */
-// The host's view of the game with other people's hands, notes and the deck order removed.
-export function hideFrom(S, seat) {
-  const { online, ...open } = S;
-  return {
-    ...open, you: seat, rng: 0, deck: Array(S.deck.length).fill(-1), log: S.log.slice(-12),
-    players: S.players.map((p, i) => i === seat || S.over ? p : { ...p, hand: p.hand.map(() => -1), note: null, offer: [] }),
-  };
-}
-// Rebuilds a received game from checked numbers and strings only.
-const int = (x, lo, hi) => { if (!Number.isInteger(x) || x < lo || x > hi) throw new Error('Bad message from host'); return x; };
-const list = (a, max, f) => { if (!Array.isArray(a) || a.length > max) throw new Error('Bad message from host'); return a.map(f); };
-const id = x => int(x, 0, CARDS.length - 1), str = (s, n) => String(s).slice(0, n);
-const food = k => { if (!Object.hasOwn(FOODS, k)) throw new Error('Bad message from host'); return k; };
-export function checkState(m) {
-  const n = m.players?.length; int(n, 2, MAX_PLAYERS);
-  const maybe = (x, hi) => x === null || x === undefined ? null : int(x, 0, hi);
-  return {
-    moon: int(m.moon, 0, 4), round: int(m.round, 0, 6), seat: int(m.seat, 0, n), tide: int(m.tide, 0, 99), over: !!m.over, ready: !!m.ready,
-    deck: Array(int(m.deck?.length, 0, CARDS.length)).fill(-1), discard: list(m.discard, CARDS.length, id), open: list(m.open, 3, id), drift: list(m.drift, 6, food),
-    goals: list(m.goals, 4, g => int(g, 0, GOALS.length - 1)), tally: list(m.tally ?? [], 4, c => { const a = list(c, n, x => int(x, 0, 999)); int(a.length, n, n); return a; }), log: list(m.log, 12, l => str(l, 200)),
-    players: list(m.players, n, p => ({
-      name: str(p.name, 20), bot: !!p.bot, remote: !!p.remote, note: maybe(p.note, NOTES.length - 1),
-      food: { p: int(p.food?.p, 0, 999), a: int(p.food?.a, 0, 999), s: int(p.food?.s, 0, 999) },
-      hand: list(p.hand, CARDS.length, c => int(c, -1, CARDS.length - 1)), goals: list(p.goals, 4, g => int(g, 0, 99)),
-      shore: list(p.shore, 3, z => list(z, 4, c => ({ id: id(c.id), young: int(c.young, 0, CARDS[id(c.id)].room), shoal: int(c.shoal, 0, CARDS.length) }))),
-    })),
-  };
-}
-// The table before a game: who sits where. null is a seat nobody was asked to fill.
-const SEATS = ['host', 'friend', 'away', 'open', 'bot'], LEVELS = ['easy', 'medium', 'hard'];
-export function checkTable(m) {
-  const pick = (x, from) => { if (!from.includes(x)) throw new Error('Bad message from host'); return x; };
-  const seats = list(m.seats, MAX_PLAYERS, s => s === null ? null : { kind: pick(s.kind, SEATS), name: str(s.name ?? '', 20), level: s.kind === 'bot' ? pick(s.level, LEVELS) : null });
-  return { seats, you: m.you === null || m.you === undefined ? null : int(m.you, 0, seats.length - 1) };
-}
-export function checkRequest(r) {
-  return {
-    type: str(r.type, 10), prompt: str(r.prompt, 120), optional: !!r.optional,
-    options: list(r.options, CARDS.length, o => { const key = str(o.key, 20); if (!/^[a-z]+(-[a-z0-9]+)?$/.test(key)) throw new Error('Bad message from host'); return { key, label: str(o.label, 60), detail: o.detail ? str(o.detail, 120) : '' }; }),
-  };
-}
-export function checkMoon(m, n) {
-  return { goal: str(m.goal, 60), counts: list(m.counts, n, x => int(x, 0, 999)), prizes: list(m.prizes, n, x => int(x, 0, 99)) };
 }

@@ -1,7 +1,7 @@
 // Accounts for the whole site, on Firebase. No DOM, and nothing about any one game.
 import { firebaseConfig, emulators } from './config.js';
 
-const KEY = 'bored-game-account', GAMES = ['tideline']; // every game with a history, so deleting an account finds them all
+const KEY = 'bored-game-account', HISTORIES = ['tideline']; // every game with a history, so deleting an account finds them all
 export const NAME = /^[A-Za-z0-9_-]{2,14}$/, RESERVED = ['you', 'host', 'guest'];
 const remember = m => { try { m ? localStorage.setItem(KEY, JSON.stringify({ uid: m.uid, name: m.name })) : localStorage.removeItem(KEY); } catch { /* storage blocked */ } };
 const remembered = () => { try { const m = JSON.parse(localStorage.getItem(KEY)); return typeof m?.uid === 'string' ? { uid: m.uid, name: NAME.test(m.name) ? m.name : null } : null; } catch { return null; } };
@@ -26,6 +26,8 @@ export function load() {
     await settle(auth.currentUser).catch(console.error);
   })().catch(e => { loading = null; throw e; });
 }
+export { HISTORIES };
+export async function reach() { await load(); return { F, db }; } // for wallet.js
 const userDoc = uid => F.doc(db, 'users', uid), nameDoc = n => F.doc(db, 'usernames', n.toLowerCase());
 async function settle(u) {
   if (!u) return set(null);
@@ -68,12 +70,12 @@ const prove = password => A.reauthenticateWithCredential(auth.currentUser, A.Ema
 export const changePassword = (old, next) => quietly(async () => { await prove(old); await A.updatePassword(auth.currentUser, next); });
 export const deleteAccount = password => quietly(async () => {
   await prove(password); const u = auth.currentUser;
-  for (const g of GAMES) for (;;) {
+  for (const g of HISTORIES) for (;;) {
     const some = await F.getDocs(F.query(played(u.uid, g), F.limit(400))); if (some.empty) break;
     const b = F.writeBatch(db); some.forEach(d => b.delete(d.ref)); await b.commit();
   }
   const d = await F.getDoc(userDoc(u.uid));
-  if (d.exists()) await F.writeBatch(db).delete(userDoc(u.uid)).delete(nameDoc(d.data().name)).commit();
+  if (d.exists()) await F.writeBatch(db).delete(F.doc(db, 'users', u.uid, 'wallet', 'main')).delete(userDoc(u.uid)).delete(nameDoc(d.data().name)).commit();
   await A.deleteUser(u); set(null);
 });
 

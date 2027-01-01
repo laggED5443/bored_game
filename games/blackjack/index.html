@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blackjack</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%238c2a24'/%3E%3Crect x='6' y='8' width='12' height='17' rx='2' fill='%2326323a'/%3E%3Crect x='13' y='6' width='12' height='17' rx='2' fill='%23f7f9f8'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="../../css/table.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="btn small" href="../../">All games</a><h1>Blackjack</h1><span data-bucks hidden></span>
+  <nav><button class="btn small" id="learn">Practice hand</button><button class="btn small" id="rules-open">Rules card</button><button class="btn small" id="account-open">Sign in</button></nav></header>
+<main>
+  <section class="dealer" aria-label="Dealer"><div id="dealer"></div></section>
+  <p class="motto">Dealer holds on 17. Blackjack pays 3 to 2.</p>
+  <section aria-label="Your cards"><div id="hands"></div></section>
+  <div id="coach" role="region" aria-label="Tutorial" hidden></div>
+  <section class="controls" aria-label="Your move"><p id="say" aria-live="polite"></p><div id="controls"></div></section>
+</main>
+<dialog id="rules" aria-labelledby="rules-h"></dialog>
+<dialog id="account" aria-label="Account"></dialog>
+<script type="module" src="ui.js"></script>
+</body>
+</html>

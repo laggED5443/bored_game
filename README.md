@@ -1,11 +1,23 @@
-# Tideline
+# Bored game
 
-A browser game about building a shoreline of creatures around a moving tide. Two to four players: you, plus friends online or computer players. Each person plays on their own device. The computer plays at three levels.
+A page of browser games:
+
+- **Tideline**, a board game about building a shoreline of creatures around a moving tide. Two to four players: you, plus friends online or computer players at three levels.
+- **Rack Poker**, no-limit Texas hold'em online for two to six people, with a deck of server racks.
+- **Blackjack** against a dealer that always holds on 17.
+
+Each person plays on their own device.
+
+## Quantabucks
+
+Poker and blackjack are played for Quantabucks, play money with no real value. Every account starts with 1,000,000 and gets 100,000 more after the first finished game of each day, in any game. Days change at midnight UTC.
+
+The site has no server, so each player's browser reports its own results. `firestore.rules` blocks the obvious cheats, such as a second bonus or betting more than you have, but not everything.
 
 ## Run it
 
     npm start        # then open http://localhost:8080
-    npm test         # rules checks and difficulty checks
+    npm test         # rules, wallet, syncing and difficulty checks
 
 There is no build step and nothing to install.
 
@@ -17,17 +29,17 @@ There is no build step and nothing to install.
 
 ## Online play
 
-The host's browser runs the game and friends connect to it directly over WebRTC. The free public PeerJS service introduces the browsers. To use your own server, edit `js/config.js`. The host must keep the page open; if it reloads, "Resume saved game" reopens the same room. A guest who reloads rejoins their seat automatically.
+The host's browser runs the game and friends connect to it directly over WebRTC. The free public PeerJS service introduces the browsers. To use your own server, edit `js/config.js`. The host must keep the page open; if it reloads, "Resume saved game" in Tideline and "Go back to it" in Rack Poker reopen the same room. A guest who reloads rejoins their seat automatically.
 
 The host's browser holds every hand, so a determined host could look. Play with people you trust.
 
 ## Past games
 
-Finished games, with their final shores and scores, are kept in the player's account. "Past games" on the home screen opens or deletes the latest 300.
+Finished Tideline games, with their final shores and scores, are kept in the player's account. "Past games" on the home screen opens or deletes the latest 300.
 
 ## Accounts
 
-Playing needs a free account. People sign in with an email and password, and other players see their username. Finished games are kept in the account and appear wherever that person signs in. Accounts use Firebase Authentication and Firestore, set in `js/config.js`.
+Playing needs a free account. People sign in with an email and password, and other players see their username. Quantabucks and finished games are kept in the account and appear wherever that person signs in. Accounts use Firebase Authentication and Firestore, set in `js/config.js`.
 
 To use your own Firebase project: turn on Email/Password sign-in, create a Firestore database, add your site to the authorized domains, and publish `firestore.rules` in the console. Publish the rules again whenever that file changes.
 

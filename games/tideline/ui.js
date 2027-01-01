@@ -1,11 +1,13 @@
 import { CARDS, ZONES, FOODS, FAMILIES, WHEN, EFFECTS, effectOf, GOALS, NOTES, CROWDING, POOLS, MOONS, ROUNDS, powerText, goalPrize } from './data.js';
 import { newGame, createGame, quote, legal, tideZone, current, totalFood, owner, goalPoints, places } from './engine.js';
 import { botFor } from './bot.js';
-import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName, hideFrom, checkState, checkTable, checkRequest, checkMoon } from './online.js';
-import { gameHistory } from './history.js';
-import { accountHistory } from './sync.js';
-import { current as signedIn, watch, remoteGames } from './account.js';
-import { initAccount, requireAccount, refresh as refreshAccount } from './account-ui.js';
+import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName } from '../../js/rooms.js';
+import { PREFIX, hideFrom, checkState, checkTable, checkRequest, checkMoon } from './online.js';
+import { gameHistory } from '../../js/history.js';
+import { accountHistory } from '../../js/sync.js';
+import { current as signedIn, watch, remoteGames } from '../../js/account.js';
+import { initAccount, requireAccount, refresh as refreshAccount } from '../../js/account-ui.js';
+import { gamePlayed, showBucks } from '../../js/site.js';
 import { toRecord, fromRecord, scoreOf, ranking, winners } from './record.js';
 import { art, foodIcon, effectIcon, timingIcon } from './art.js';
 import { timing, effect, creatureHTML, zoneHTML } from './board.js';
@@ -258,7 +260,7 @@ function results() {
 
 /* ---------- past games ---------- */
 const when = at => new Date(at).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-const keep = () => { try { kept = pastGames.add(toRecord(S, viewer)); } catch (e) { console.error(e); kept = false; } };
+const keep = () => { try { kept = pastGames.add(toRecord(S, viewer)); } catch (e) { console.error(e); kept = false; } gamePlayed(); };
 const hasPast = () => pastGames.list().length + deviceGames.list().length > 0;
 // Offers games finished while signed out to the account. Never automatic: they may be someone else's.
 const adoptHTML = () => { const n = signedIn() ? deviceGames.list().length : 0; return n ? `<p class="adopt">${plural(n, 'game')} on this device ${n === 1 ? 'is' : 'are'} not in your account. <button type="button" class="btn small" data-adopt>Add to my account</button></p>` : ''; };
@@ -379,7 +381,7 @@ const canHandOver = seat => `<button class="btn small" data-handover="${seat}">L
 const tokens = () => Object.fromEntries([...net.seats].map(([i, x]) => [i, x.token]));
 function openRoom(room, at, saved = null) {
   lobby = { S: saved, status: 'connecting' };
-  const own = net = hostRoom({ room, seats: at, resuming: !!saved, table: you => ({ seats: atTable(), you }),
+  const own = net = hostRoom({ prefix: PREFIX, room, seats: at, resuming: !!saved, table: you => ({ seats: atTable(), you }),
     onStatus: (s, why) => { if (lobby && net === own) { lobby.status = s; lobby.why = why; renderHome(); } },
     onChange: seat => {
       if (net !== own) return;
@@ -414,7 +416,7 @@ function join(room, name, sit) {
   const ended = text => { wait = null; modal(`<h2>${text}</h2><button class="btn main" id="again">Go home</button>`); };
   history.replaceState(null, '', `${location.pathname}?join=${room}`); if (sit) seatName.set(room, name);
   waiting('Finding the table…');
-  guest = joinRoom({ room, name, sit,
+  guest = joinRoom({ prefix: PREFIX, room, name, sit,
     onStatus(s, why) {
       if (mine !== session || S?.over) return;
       const text = { noroom: 'The host isn’t there right now. Trying again…', lost: 'Connection lost. Trying again…', failed: why || '' }[s];
@@ -596,6 +598,7 @@ initAccount({
   flush: async () => { await pastGames.sync?.(); return pastGames.waiting?.() ?? 0; },
   forget: () => { leaving?.clear(); leaving = null; renderHome(); },
 });
+showBucks();
 addEventListener('online', () => pastGames.sync?.());
 renderHome();
 enter();

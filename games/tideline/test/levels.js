@@ -2,8 +2,8 @@
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { availableParallelism } from 'node:os';
 import assert from 'node:assert/strict';
-import { newGame, createGame, score } from '../js/engine.js';
-import { LEVELS } from '../js/bot.js';
+import { newGame, createGame, score } from '../engine.js';
+import { LEVELS } from '../bot.js';
 
 const GAMES = { 'medium vs easy': 400, 'hard vs medium': 120 };
 if (!isMainThread) {

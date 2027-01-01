@@ -2,11 +2,11 @@
 import assert from 'node:assert/strict';
 const box = new Map(); let full = false;
 globalThis.localStorage = { getItem: k => box.get(k) ?? null, setItem: (k, v) => { if (full) throw new Error('full'); box.set(k, String(v)); }, removeItem: k => box.delete(k) };
-const { gameHistory } = await import('../js/history.js');
-const { toRecord, fromRecord, ranking, winners } = await import('../js/record.js');
-const { newGame, createGame, score } = await import('../js/engine.js');
-const { bot } = await import('../js/bot.js');
-const { hideFrom, checkState } = await import('../js/online.js');
+const { gameHistory } = await import('../../../js/history.js');
+const { toRecord, fromRecord, ranking, winners } = await import('../record.js');
+const { newGame, createGame, score } = await import('../engine.js');
+const { bot } = await import('../bot.js');
+const { hideFrom, checkState } = await import('../online.js');
 
 const past = gameHistory('tideline'); let biggest = 0;
 for (let g = 0; g < 30; g++) {

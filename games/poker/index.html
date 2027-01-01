@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Rack Poker</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%232c3b44'/%3E%3Crect x='8' y='5' width='16' height='22' rx='2' fill='%23151c21'/%3E%3Cpath d='M10 9h12M10 14h12M10 19h12M10 24h12' stroke='%23f0c43c' stroke-width='2.5' stroke-dasharray='8 1.5 2.5'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&display=swap">
+<link rel="stylesheet" href="../../css/site.css">
+<link rel="stylesheet" href="../../css/table.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><a class="btn small" href="../../" id="leave-site">All games</a><h1>Rack Poker</h1><span data-bucks hidden></span>
+  <nav><button class="btn small" id="learn">Practice hand</button><button class="btn small" id="rules-open">Rules card</button><button class="btn small" id="account-open">Sign in</button><button class="btn small" id="leave" hidden>Leave table</button></nav></header>
+<main>
+  <div id="lobby"></div>
+  <div id="felt" hidden>
+    <ul id="seats" aria-label="Other players"></ul>
+    <section id="middle" aria-label="Table"><div id="board"></div><div id="pot"></div></section>
+    <div id="coach" role="region" aria-label="Tutorial" hidden></div>
+    <section id="mine" aria-label="You"><div id="me"></div><div id="clock"></div><p id="say" aria-live="polite"></p><div id="act"></div></section>
+    <div id="hostbar"></div>
+  </div>
+</main>
+<dialog id="rules" aria-labelledby="rules-h"></dialog>
+<dialog id="modal"></dialog>
+<dialog id="account" aria-label="Account"></dialog>
+<script type="module" src="ui.js"></script>
+</body>
+</html>

@@ -1,0 +1,31 @@
+/* A server room: a dark wall with a row of cabinets, and the cards laid out on the raised floor. */
+body{background:#2c3b44;color:#fff}header,dialog{color:var(--ink)}
+main{display:flex;flex-direction:column}
+#lobby{width:100%;max-width:980px;margin:auto;padding:34px 20px 48px}#lobby h2{font-size:clamp(34px,5vw,58px);font-stretch:75%;font-weight:800;line-height:.95;margin-bottom:10px}#lobby p{font-size:17px;max-width:40em}
+#lobby .btn{color:var(--ink);min-height:44px}#lobby .btn.main{background:var(--gold)}
+.stakes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:22px 0;padding:0;border:0}.stakes legend{font-weight:700;font-size:17px;margin-bottom:10px;padding:0}
+.stakes label{position:relative;display:block;padding:16px 18px;border:3px solid #6f858f;border-radius:12px;cursor:pointer;background:#1e2a31}.stakes input{position:absolute;opacity:0}.stakes b{display:block;font-size:25px;font-stretch:85%}.stakes label:has(:checked){border-color:var(--gold)}.stakes label:has(:focus-visible){outline:3px solid #fff;outline-offset:3px}.stakes label:has(:disabled){opacity:.5;cursor:default}
+.orjoin{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:30px;padding-top:22px;border-top:2px solid #4d5f69;font-weight:650}.orjoin input{width:190px;height:44px;padding:4px 12px;border:0;border-radius:10px;background:#fff;color:var(--ink)}
+.held{display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#1e2a31;border-left:0;border-radius:12px;padding:16px 18px;margin:18px 0}.held p{flex:1 1 260px}.problem{font-weight:700;color:#ffc9b8}
+#felt{flex:1;display:flex;flex-direction:column}
+#seats{list-style:none;margin:0 auto;padding:16px 16px 0;width:100%;max-width:1120px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;align-items:end}
+.cab{display:flex;flex-direction:column;gap:5px;background:#151c21;border:3px solid #0d1216;border-bottom-width:9px;border-radius:8px 8px 0 0;padding:9px 11px 12px;min-height:190px;min-width:0;background-image:radial-gradient(#3b4a53 1.1px,#0000 1.5px);background-size:8px 8px}
+.cab.free{background:#0000;border:3px dashed #5f747e;border-bottom-style:dashed;border-bottom-width:3px;color:#b9c7cd;justify-content:center;text-align:center}
+.cab>b,.cab .stack,.cab .did{background:#151c21;width:fit-content;max-width:100%;padding-right:5px}.cab>b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.stack{font-variant-numeric:tabular-nums;font-weight:650}.did{min-height:21px;font-weight:700;color:#ffdf85;font-size:14px}
+.cab .two{display:flex;gap:5px;min-height:65px}.cab.turn{border-color:var(--gold)}.cab.fold .two{opacity:.35}.cab.won{border-color:#4ee08d}.cab.off>b,.cab.off .stack{opacity:.6}.cab .btn{color:var(--ink);align-self:flex-start}
+.btnmark{display:inline-block;background:#fff;color:#151c21;font-weight:800;font-size:12px;border-radius:9px;padding:0 7px;margin-left:5px}
+.in{z-index:1;font-variant-numeric:tabular-nums;font-weight:750;text-align:center;min-height:26px;margin-top:4px}.in span{background:var(--gold);color:var(--ink);border-radius:13px;padding:1px 11px}
+#seats li{position:relative}#seats .in{position:absolute;left:0;right:0;top:100%}.watching #seats{grid-template-columns:repeat(6,minmax(0,1fr))}.learn #seats{grid-template-columns:repeat(2,minmax(0,210px));justify-content:center}
+#middle{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:38px 12px 18px;color:var(--ink);background:#c9d3d6 repeating-linear-gradient(90deg,#9fb0b6 0 2px,#0000 2px 110px);background-image:repeating-linear-gradient(90deg,#aebcc1 0 2px,#0000 2px 110px),repeating-linear-gradient(#aebcc1 0 2px,#0000 2px 110px)}
+#board{display:flex;gap:clamp(5px,1vw,12px);--card:clamp(56px,min(10vw,15vh),108px)}.gap{width:var(--card);aspect-ratio:5/7;border:2px dashed #7d9098;border-radius:8px}
+#pot{font-size:20px;font-weight:750;background:#c9d3d6;padding:0 12px;text-align:center}
+#coach{position:relative;margin:-10px auto 10px;width:calc(100% - 24px);border:2px solid #fff}
+#mine{background:#1e2a31;padding:14px 18px 18px;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 24px;align-items:center;justify-content:center}
+#me{grid-row:span 3;display:flex;align-items:center;gap:16px;--card:clamp(62px,min(8vw,13vh),92px)}#me .two{display:flex;gap:7px;min-width:calc(var(--card)*2 + 7px);min-height:calc(var(--card)*1.4)}#me.fold .two{opacity:.4}#me .who b{display:block;font-size:18px}#me .who .in{text-align:left;margin:4px 0 0}
+#clock{height:6px;border-radius:3px;overflow:hidden;background:#3b4a53;max-width:640px}#clock:empty{visibility:hidden}#clock i{display:block;height:100%;background:var(--gold);transform-origin:left;animation:drain linear forwards}@keyframes drain{to{transform:scaleX(0)}}
+#say{font-size:18px;font-weight:700;min-height:1.5em}
+#act{display:flex;flex-wrap:wrap;gap:9px;align-items:center;min-height:46px}#act .btn,#hostbar .btn{color:var(--ink)}#act .btn{min-height:44px}#act .btn.main{background:var(--gold)}
+#raise{display:flex;flex-wrap:wrap;gap:9px;align-items:center}#raise input[type=range]{width:170px;accent-color:var(--gold)}#raise input[type=number]{width:120px}
+#hostbar{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:center;background:var(--foam);color:var(--ink);padding:10px 18px}#hostbar:empty{display:none}#hostbar .invite{flex:0 1 480px}
+@media(max-width:760px){#seats,.watching #seats{gap:30px 5px;padding:10px 8px 0;grid-template-columns:repeat(auto-fit,minmax(104px,1fr))}#seats:has(.stack) .free{display:none}.cab{min-height:132px;padding:6px 8px 8px;border-width:2px;border-bottom-width:6px;--card-small:32px;font-size:13px}.cab>b{font-size:13px}.cab .two{gap:3px;min-height:45px}.did{font-size:12px}.cab .btn{padding:2px 7px;font-size:12px}.in{font-size:12.5px}.in span{padding:1px 7px}.btnmark{margin-left:0;padding:0 5px}
+ #mine{grid-template-columns:minmax(0,1fr);padding:10px 12px 14px}#me{grid-row:auto}.stakes{grid-template-columns:minmax(0,1fr)}#raise input[type=range]{width:100%}#middle{padding:36px 6px 14px;min-height:170px}}

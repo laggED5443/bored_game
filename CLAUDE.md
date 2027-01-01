@@ -1,46 +1,78 @@
 # bored_game
 
-A browser board game page, hosted on GitHub Pages at https://lagged5443.github.io/bored_game/. It holds one game today, **Tideline**. More board games may be added to this page later, so keep new work easy to share or separate by game.
+A page of browser games, hosted on GitHub Pages at https://lagged5443.github.io/bored_game/: **Tideline** (a board game), **Rack Poker** (online hold'em) and **Blackjack** (against the computer). Each game has its own folder in `games/`. The root page is for choosing one. Poker and blackjack use **Quantabucks**, play money kept in the account.
 
 ## Commands
 
     npm start                  # http://localhost:8080 (needs python3)
-    npm test                   # rules simulation, past games, syncing and the online table, then difficulty checks (about 20 s)
-    node test/simulate.js      # rules only, about 1 s
+    npm test                   # every game's rules, past games, syncing, the wallet and the online table, then difficulty checks (about 25 s)
+    node games/tideline/test/simulate.js   # one game's rules, about 1 s. Blackjack and poker have the same file
 
 There is no build step and there are no npm dependencies. Browser play is not covered by `npm test`, so check UI changes in a real browser.
 
 ## Constraints
 
 - Static files only: GitHub Pages has no server. Accounts use Firebase from the browser (free plan, so no Cloud Functions). Anything pushed to `main` goes live.
-- Use relative paths (`js/ui.js`, not `/js/ui.js`). The site is served from `/bored_game/`, so root paths work on localhost and break live.
+- Use relative paths (`../../js/site.js`, not `/js/site.js`). The site is served from `/bored_game/`, so root paths work on localhost and break live.
 - Plain ES modules. Third-party code goes in `vendor/` with its licence.
-- Games must be original: own name, theme, cards, art and rules text. Taking inspiration from a genre or mechanic is fine; copying a published game's content is not.
+- Games must be original: own name, theme, cards, art and rules text. Taking inspiration from a genre or mechanic is fine; copying a published game's content is not. Poker and blackjack are public rules, so their deck, art and text are our own.
 
-## Tideline: where things are
+## Shared by every game: `js/` and `css/`
 
 | File | Role |
 |---|---|
-| `js/data.js` | Cards, zones, goals, notes and tuning numbers |
-| `js/engine.js` | Rules. No DOM. Asks an "agent" for every choice |
-| `js/bot.js` | Easy, medium and hard computer agents |
-| `js/ui.js` | Rendering, input, running a game, online lobby |
-| `js/board.js` | How zones and settled creatures look. Used by the game and the rules card's example shore |
-| `js/motion.js` | Animations |
-| `js/online.js` | WebRTC host and guest, message checks, hiding secrets |
-| `js/history.js` | Stores finished games on the device. Shared by all games, knows none of them |
-| `js/record.js` | Turns a finished Tideline game into a history record and back |
-| `js/account.js` | Accounts and stored games on Firebase. No DOM. Shared by all games |
-| `js/account-ui.js` | The account dialog. Shared by all games |
-| `js/sync.js` | Keeps a signed-in person's games level between device and account. Shared by all games |
-| `firestore.rules` | Who may read and write what. Published by hand in the Firebase console |
+| `js/home.js`, `css/games.css` | The page for choosing a game |
+| `js/site.js` | Start-up for a page (`initSite`), the balance, messages, `gamePlayed()` |
+| `js/wallet.js` | Quantabucks: bets, payouts, the daily bonus |
+| `js/cards.js` | The 52-card server rack deck, its art and shuffling |
+| `js/rooms.js` | WebRTC host and guest. Knows no game |
+| `js/history.js` | Stores finished games on the device |
+| `js/account.js` | Accounts and stored games on Firebase. No DOM |
+| `js/account-ui.js` | The account dialog |
+| `js/sync.js` | Keeps a signed-in person's games level between device and account |
 | `js/config.js` | PeerJS server options, Firebase project |
-| `js/art.js` | Creatures and food icons, drawn as SVG in code |
-| `js/shore-scene.js` | The beach behind the home screen |
-| `js/table.js` | The four seats on the home screen, for the host and for guests |
-| `js/tutorial.js`, `js/rules.js` | Guided first game, rules card |
+| `css/site.css` | Base styles and dialogs |
+| `css/table.css` | What the two card tables share |
+| `firestore.rules` | Who may read and write what. Published by hand in the Firebase console |
 
-## Things to keep true
+## Tideline: `games/tideline/`
+
+| File | Role |
+|---|---|
+| `data.js` | Cards, zones, goals, notes and tuning numbers |
+| `engine.js` | Rules. No DOM. Asks an "agent" for every choice |
+| `bot.js` | Easy, medium and hard computer agents |
+| `ui.js` | Rendering, input, running a game, online lobby |
+| `board.js` | How zones and settled creatures look. Used by the game and the rules card's example shore |
+| `motion.js` | Animations |
+| `online.js` | Message checks, hiding secrets |
+| `record.js` | Turns a finished game into a history record and back |
+| `art.js` | Creatures and food icons, drawn as SVG in code |
+| `shore-scene.js` | The beach behind the home screen |
+| `table.js` | The four seats on the home screen, for the host and for guests |
+| `tutorial.js`, `rules.js` | Guided first game, rules card |
+
+## Rack Poker and Blackjack: `games/poker/`, `games/blackjack/`
+
+| File | Role |
+|---|---|
+| `engine.js` | Rules. No DOM and no wallet |
+| `ui.js` | Drawing, input, the wallet, the rules card. Poker's also has the lobby, hosting and joining |
+| `tutorial.js` | A practice hand with fixed cards and no Quantabucks |
+| `poker/host.js` | Runs a table: dealing, turn clocks, people coming and going. No DOM and no network |
+| `poker/online.js` | What each person may see, and checks on everything received |
+
+## Things to keep true: Quantabucks and card tables
+
+- **Results are reported by the player's own browser.** There is no server, so `firestore.rules` holds only what it can check: 1,000,000 to begin with, 100,000 once per UTC day, no overspending, no wallet reset, and blackjack paying at most 5 to 2 of the stake. Someone with developer tools can still cheat. Never attach real value to Quantabucks.
+- **Every wallet step must be safe to repeat.** A stake is held in the wallet as `{ id, amount }` until it is settled, and the id stops a retry from paying twice. New kinds of step need a case in `firestore.rules`.
+- **Call `gamePlayed()` when a game ends**, in every game. That is what pays the daily bonus.
+- **Blackjack saves the hand before it takes the bet**, so a reload resumes the same cards.
+- **Poker chips follow the seat.** Each person's browser keeps its held amount level with its stack, and settles it on leaving, going bust or the table closing. Closing waits for the hand to finish.
+- **`view()` is the only way state leaves the host.** A new secret must be hidden there, and a new field must be added to `checkView()`. Seats change hands mid-game, so `gone` players' cards belong to nobody.
+- Card numbers are positions (`suit * 13 + rank`), and `RANKS` and `SUITS` must keep their order: saved hands and tables use them.
+
+## Things to keep true: Tideline and accounts
 
 - **Card text comes from the power spec** through `powerText()`. Never write card text by hand. A new power op needs a case in `powerText()`, an entry in `EFFECT_OF`, in `power()` in the engine, and in `WORTH` in the bot.
 - **Card ids are array positions** in `data.js`. Add cards at the end: reordering breaks saved games and the tutorial's fixed hands. A card's last column is the fewest players it is used with; `deckFor()` picks the deck, so do not assume every card is in play.
@@ -55,15 +87,11 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - Hard must not use hidden cards: `imagine()` deals them out afresh.
 - When rules change, update `rules.js` and `tutorial.js` too.
 
-## Adding another board game
+## Adding another game
 
-None of this exists yet; it is the intended direction.
-
-- Give each game its own folder, such as `games/<name>/`, with its own data, engine, UI and tests. Move Tideline into the same layout when the second game arrives, not before.
-- Turn the root `index.html` into a page for choosing a game.
-- Keep old invite links working: they look like `/?join=CODE` and currently open Tideline.
-- Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games.
-- Add the game's name to `GAMES` in `account.js`, or deleting an account leaves its games behind.
-- Past games: call `gameHistory('<name>')` and write that game's own version of `record.js`. The stored fields a list needs (`game`, `at`, `players`, `you`) are the same for every game.
-- Share code only once two games need it. Likely candidates are `online.js` (its transport half is generic, its state checks are not), dialogs and the seat setup form.
+- Give it its own folder, `games/<name>/`, with its own data, engine, UI and tests, and a band in the root `index.html`.
+- Old Tideline invite links look like `/?join=CODE`. The root page sends them on to `games/tideline/`.
+- Give each game its own `localStorage` keys and online room prefix. Tideline uses `slack-water-save`, `slack-water-seat-*` and `slack-water-`. Those date from its old name, Slack Water; keep them, because renaming them loses saved games. Poker uses `rack-poker-`, blackjack `blackjack-`.
+- Past games: call `gameHistory('<name>')`, write that game's own version of `record.js`, and add the name to `HISTORIES` in `account.js`, or deleting an account leaves its games behind. The stored fields a list needs (`game`, `at`, `players`, `you`) are the same for every game. Poker and blackjack keep no past games.
+- Share code only once two games need it.
 - Each game needs a tutorial, a rules card and a headless simulation test, and `npm test` should run them all.

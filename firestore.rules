@@ -22,6 +22,30 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['record', 'saved']) && request.resource.data.saved == request.time
           && (request.resource.data.record == null || request.resource.data.record is string && request.resource.data.record.size() <= 20000);
       }
+
+      // Quantabucks. Play money: the browser that played reports the result, so these rules hold only what
+      // can be checked without a server: the opening balance, one bonus a day, no overspending, no second opening.
+      match /wallet/main {
+        function now() { return request.resource.data; }
+        function was() { return resource.data; }
+        function held(w, game) { return w.get(game, null) == null ? 0 : w[game].amount; }
+        function stake(s) { return s is map && s.keys().hasOnly(['id', 'amount']) && s.id is string && s.id.size() <= 40 && s.amount is int && s.amount >= 0 && s.amount <= 1000000000; }
+        function only(keys) { return now().diff(was()).affectedKeys().hasOnly(keys); }
+        function bonus() { return only(['balance', 'daily']) && now().daily == request.time && now().balance == was().balance + 100000
+          && (was().get('daily', null) == null || was().daily.date() != request.time.date()); }
+        function puts(game) { return only(['balance', game]) && stake(now()[game]) && now()[game].amount > held(was(), game)
+          && (was().get(game, null) == null || was()[game].id == now()[game].id) && now().balance == was().balance - (now()[game].amount - held(was(), game)); }
+        function takes(game, most) { return only(['balance', game]) && now()[game] == null && was().get(game, null) != null
+          && now().balance >= was().balance && now().balance <= was().balance + most; }
+        // Chips at a poker table go up and down with each hand.
+        function plays() { return only(['poker']) && was().get('poker', null) != null && stake(now().poker) && now().poker.id == was().poker.id; }
+
+        allow get: if me(uid);
+        allow create: if me(uid) && exists(user(uid)) && now().keys().hasOnly(['balance']) && now().balance == 1000000;
+        allow update: if me(uid) && now().balance is int && now().balance >= 0
+          && (bonus() || puts('blackjack') || takes('blackjack', held(was(), 'blackjack') * 5 / 2) || puts('poker') || plays() || takes('poker', 1000000000));
+        allow delete: if me(uid) && !existsAfter(user(uid));
+      }
     }
     match /usernames/{name} {
       allow get: if true; // to say a name is taken. Holds no email

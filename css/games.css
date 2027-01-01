@@ -1,0 +1,14 @@
+/* The page for choosing a game: one band for each, in that game's own colours. */
+body{background:var(--foam)}
+.site{display:flex;flex-wrap:wrap;align-items:center;gap:10px 22px;padding:22px clamp(18px,4vw,56px) 4px}.site h1{margin-right:auto;font-size:clamp(30px,4vw,44px);font-stretch:75%;font-weight:800;line-height:1}.site .bucks{font-size:19px}
+#daily{padding:0 clamp(18px,4vw,56px) 16px}
+.games{display:grid}
+.game{position:relative;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:28px;min-height:clamp(210px,28vh,300px);padding:24px clamp(18px,4vw,56px);color:#fff;text-decoration:none;overflow:hidden}
+.game h2{font-size:clamp(52px,8.5vw,116px);font-stretch:75%;font-weight:800;line-height:.88;margin-bottom:14px}.game p{font-size:18px;max-width:32em}.game small{font-size:15px}
+.game:focus-visible{outline-offset:-6px;outline-color:#fff}
+.tideline{color:var(--ink);background:linear-gradient(#e6d2a3 0 88%,#fff 88% 90%,#35a5a8 90%)}.tideline small{font-weight:650}
+.poker{background:#2c3b44}.blackjack{background:#8c2a24}
+.show{display:flex;justify-content:flex-end;transition:transform .3s cubic-bezier(.2,.8,.3,1)}.game:hover .show,.game:focus-visible .show{transform:translateY(-8px)}
+.show .art{width:clamp(84px,11vw,150px)}.show .pc{width:clamp(72px,9vw,124px);flex:none}.pc svg{display:block;width:100%}.poker .pc+.pc{margin-left:clamp(-72px,-4.5vw,-36px)}.blackjack .pc+.pc{margin-left:-20px;rotate:7deg}
+@media(max-width:760px){.game{grid-template-columns:minmax(0,1fr);gap:16px}.show{justify-content:flex-start}.show .pc{width:72px}.show .art{width:76px}.tideline{background:linear-gradient(#e6d2a3 0 94%,#fff 94% 95.5%,#35a5a8 95.5%)}}
+@media(prefers-reduced-motion:reduce){.show{transition:none}}
