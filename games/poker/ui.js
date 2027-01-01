@@ -6,14 +6,19 @@ import { current, watch } from '../../js/account.js';
 import { signedInFirst } from '../../js/account-ui.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
 import { cardHTML, suitMark, SUITS } from '../../js/cards.js';
+import { chips } from '../../js/chips.js';
 import { hostRoom, joinRoom, newRoom, cleanRoom, cleanName } from '../../js/rooms.js';
 import { SEATS, STAKES, newTable, options, holding, playing } from './engine.js';
 import { PREFIX, view, checkView, checkSay } from './online.js';
 import { runTable, CLOCK } from './host.js';
-import { rackArt, ROOM } from './racks.js';
+import { rackArt, ROOM, TABLE } from './racks.js';
+import { changes, timed, heard } from './effects.js';
+import { before, move, clear } from './motion.js';
+import { unlock, mute, cut, play as sound } from './sound.js';
 import { practiceTable, practiceDeck, practiceMove, coach } from './tutorial.js';
 
-const SAVE = 'rack-poker-table-';
+const SAVE = 'rack-poker-table-', MUTED = 'rack-poker-muted';
+const muted = { get() { try { return !!localStorage.getItem(MUTED); } catch { return false; } }, set(on) { try { if (on) localStorage.setItem(MUTED, '1'); else localStorage.removeItem(MUTED); } catch { /* storage blocked: lasts until the page closes */ } } };
 const store = { key: () => SAVE + current()?.uid, get() { try { return JSON.parse(localStorage.getItem(this.key())); } catch { return null; } }, set(v) { try { localStorage.setItem(this.key(), JSON.stringify(v)); } catch { /* storage blocked: a reload ends the table */ } }, clear() { try { localStorage.removeItem(this.key()); } catch { /* same */ } } };
 const forgetSeat = room => { try { localStorage.removeItem(`${PREFIX}seat-${room}`); } catch { /* storage blocked */ } };
 const askedRoom = () => cleanRoom(new URLSearchParams(location.search).get('join'));
@@ -24,7 +29,8 @@ let T = null, net = null, room = '', status = ''; // T: the running table, for t
 let guest = null, lost = ''; // lost: why the host can't be heard, if so
 let stack = null;      // this person's chips, last known. null while they have no seat
 let busy = false, problem = '', stake = 1;
-let seenBoard = 0, seenHand = 0, counted = 0;
+let counted = 0;
+let drawn = null, hurry; // drawn: the table as last drawn. hurry: the timer for the sound when your time runs short
 let gone = 0;          // goes up on leaving, so late replies are ignored
 
 /* ---------- chips and the wallet ---------- */
@@ -150,7 +156,7 @@ async function leave() {
 function learn() {
   const mine = ++gone; mode = 'learn'; const S = practiceTable(); problem = lost = '';
   T = runTable({ S, auto: practiceMove(S), deck: practiceDeck, clock: 3_600_000, onChange: () => { if (mine !== gone) return; V = view(S, 0, { going: true }); if (S.street === 'show') T.stop(); paint(); } });
-  T.start();
+  T.refresh(); T.start(); // the empty table first, so the deal can be seen
 }
 
 /* ---------- drawing ---------- */
@@ -178,15 +184,31 @@ function paintLobby() {
   if (pick) pick.checked = true;
 }
 const winOf = i => V.wins.find(w => w.i === i), winCards = () => new Set(V.wins.flatMap(w => w.cards));
-function pairHTML(p, i, small) {
-  const win = winCards();
-  return p.cards.map(c => cardHTML(c, `${small ? 'small' : ''} ${seenHand !== V.hand ? 'new' : ''} ${V.shown && winOf(i) && win.has(c) ? 'glow' : ''}`)).join('');
-}
+const pairHTML = (p, i, small) => { const win = winCards(); return p.cards.map(c => cardHTML(c, `${small ? 'small' : ''} ${V.shown && winOf(i) && win.has(c) ? 'glow' : ''}`)).join('') + (playing(V) && p.did === 'All in' && !p.folded ? '<span class="plaque">All in!</span>' : ''); };
+const betHTML = (p, i) => { const w = winOf(i), n = w ? w.amount : p.bet; return n ? `${chips(n)}<span>${w ? '+' : ''}${money(n)}</span>` : ''; };
+const button = i => V.button === i ? '<span class="btnmark" title="Dealer button">D</span>' : '';
 const state = (p, i) => winOf(i) ? `Wins ${money(winOf(i).amount)}` : p.gone ? 'Left' : !p.here && mode !== 'learn' ? 'Lost connection' : p.out ? 'Sitting out' : V.shown && !p.folded && p.cards.length ? holding(p.cards, V.board) : p.did || (V.turn === i ? 'Thinking…' : '');
-function seatHTML(i) {
-  const p = V.players[i]; if (!p) return mode === 'learn' ? '' : '<li class="free cab">Open seat</li>';
-  const kick = mode === 'host' && i && !p.gone && (!p.here || p.out) ? `<button class="btn small" data-kick="${i}">Remove</button>` : '';
-  return `<li><div class="cab ${V.turn === i ? 'turn' : ''} ${p.folded ? 'fold' : ''} ${winOf(i) ? 'won' : ''} ${p.out || p.gone || !p.here && mode !== 'learn' ? 'off' : ''}"><b title="${esc(p.name)}">${esc(p.name)}</b><span class="stack">${money(p.stack)}${V.button === i ? '<span class="btnmark" title="Dealer button">D</span>' : ''}</span><span class="two">${pairHTML(p, i, true)}</span><span class="did">${state(p, i)}</span>${kick}</div><div class="in">${p.bet ? `<span>${money(p.bet)}</span>` : ''}</div></li>`;
+// Each part of a seat is drawn on its own, so one person's move doesn't cut short another's animation.
+function paintSeats(around) {
+  const ul = $('#seats'), key = around.map(i => V.players[i] ? i : mode === 'learn' ? '' : `${i}-`).join();
+  if (ul.dataset.at !== key) { ul.dataset.at = key; ul.innerHTML = around.map(i => V.players[i] ? `<li data-seat="${i}"><div class="cab"><div class="name"></div><div class="two"></div><div class="did"></div></div><div class="in"></div></li>` : mode === 'learn' ? '' : '<li class="free">Open seat</li>').join(''); }
+  for (const i of around) {
+    const p = V.players[i]; if (!p) continue;
+    const li = ul.querySelector(`[data-seat="${i}"]`), part = c => li.querySelector(c);
+    const kick = mode === 'host' && i && !p.gone && (!p.here || p.out) ? `<button class="btn small" data-kick="${i}">Remove</button>` : '';
+    part('.cab').className = `cab ${V.turn === i ? 'turn' : ''} ${p.folded ? 'fold' : ''} ${winOf(i) ? 'won' : ''} ${p.out || p.gone || !p.here && mode !== 'learn' ? 'off' : ''}`;
+    draw(part('.name'), `<b title="${esc(p.name)}">${esc(p.name)}</b><span class="stack">${money(p.stack)}</span>${button(i)}`);
+    draw(part('.two'), pairHTML(p, i, true)); draw(part('.did'), `${esc(state(p, i))}${kick}`); draw(part('.in'), betHTML(p, i));
+  }
+}
+// Under the shared cards: the pot, or how the hand ended.
+function potHTML() {
+  if (V.street === 'show' && V.wins.length) {
+    const mine = winOf(V.you), one = V.wins.length === 1 && V.wins[0];
+    const big = mine ? `You win ${money(mine.amount)}!` : one ? `${esc(V.players[one.i].name)} wins ${money(one.amount)}` : 'The pot is shared';
+    return `<p class="result ${mine ? 'mine' : ''}"><b>${big}</b><small>${one ? esc(one.hand) || 'Everyone else folded' : V.wins.map(w => `${w.i === V.you ? 'You' : esc(V.players[w.i].name)} ${money(w.amount)}`).join(', ')}</small></p>`;
+  }
+  return V.pot ? `${chips(V.pot - V.players.reduce((a, p) => a + (p?.bet ?? 0), 0))}<span>Pot ${money(V.pot)}</span>` : `<span>Blinds ${money(V.blind / 2)} and ${money(V.blind)}</span>`;
 }
 const seated = () => V && V.you !== null;
 function sayText(me) {
@@ -213,34 +235,49 @@ function actHTML(me) {
   return `${o.call ? '<button class="btn" data-do="fold">Fold</button>' : ''}<button class="btn main" data-do="call">${o.call ? `Call ${money(o.call)}${o.call === me.stack ? ', all in' : ''}` : 'Check'}</button>
     ${r ? `<form id="raise"><button class="btn" type="submit">${word} <span id="to">${money(r.min)}</span></button>${r.max > r.min ? `<input type="range" min="${r.min}" max="${r.max}" step="1" value="${r.min}" aria-label="${word}"><input type="number" name="to" min="${r.min}" max="${r.max}" step="1" value="${r.min}" aria-label="${word}, exact amount">${presets.map(([l, n]) => `<button type="button" class="btn small" data-set="${n}">${l}</button>`).join('')}` : `<input type="hidden" name="to" value="${r.min}">`}</form>` : ''}`;
 }
+function paintMe(me) {
+  const el = $('#me'); if (!me) { draw(el, ''); return; }
+  if (!el.querySelector('.in')) { draw(el, ''); draw(el, '<div class="in"></div><div class="two"></div><div class="who"></div>'); }
+  const part = c => el.querySelector(c);
+  el.className = `${me.folded ? 'fold' : ''} ${V.turn === V.you ? 'turn' : ''} ${winOf(V.you) ? 'won' : ''}`;
+  draw(part('.in'), betHTML(me, V.you)); draw(part('.two'), pairHTML(me, V.you));
+  draw(part('.who'), `<b>${esc(me.name)}</b><span class="stack">${money(me.stack)} chips</span><span class="did">${me.folded ? 'Folded' : me.cards.length ? holding(me.cards, V.board) : ''}</span>${button(V.you)}`);
+}
 function paint() {
   const table = !!mode && !!V; $('#lobby').hidden = table; $('#felt').hidden = !table;
   $('#leave').hidden = !mode; $('#leave-site').hidden = $('#learn').disabled = $('#account-open').disabled = !!mode; $('#leave').textContent = mode === 'learn' ? 'End practice' : mode === 'host' ? 'Close table' : 'Leave table';
-  if (!table) return paintLobby();
+  if (!table) { if (drawn) { drawn = null; cut(); clear(); clearTimeout(hurry); $('#clock').dataset.at = ''; } return paintLobby(); }
+  const list = timed(changes(drawn, V)), was = before(list, drawn);
   const me = V.you === null ? null : V.players[V.you], base = V.you ?? 0;
   const around = Array.from({ length: SEATS }, (_, k) => (base + k) % SEATS).filter(i => i !== V.you).slice(0, mode === 'learn' ? 2 : SEATS);
   $('#felt').className = mode === 'learn' ? 'learn' : V.you === null ? 'watching' : '';
-  draw($('#seats'), around.map(seatHTML).join(''));
-  const win = winCards(), key = `${V.hand}:${V.board.length}`;
-  if (seenHand !== V.hand) seenBoard = 0;
-  if ($('#board').dataset.at !== key + V.street) { $('#board').dataset.at = key + V.street; draw($('#board'), V.board.map((c, i) => cardHTML(c, `${i >= seenBoard ? 'new' : ''} ${V.shown ? win.has(c) ? 'glow' : 'dim' : ''}`)).join('') + '<span class="gap"></span>'.repeat(5 - V.board.length)); }
-  draw($('#pot'), V.pot || V.wins.length ? `Pot ${money(V.pot || V.wins.reduce((a, w) => a + w.amount, 0))}` : `Blinds ${money(V.blind / 2)} and ${money(V.blind)}`);
-  $('#me').className = me?.folded ? 'fold' : '';
-  draw($('#me'), me && !me.gone ? `<span class="two">${pairHTML(me, V.you)}</span><span class="who"><b>${esc(me.name)}${V.button === V.you ? '<span class="btnmark" title="Dealer button">D</span>' : ''}</b><span class="stack">${money(me.stack)} chips</span><br><span>${me.cards.length && !me.folded ? holding(me.cards, V.board) : me.folded ? 'Folded' : ''}</span><div class="in">${me.bet ? `<span>${money(me.bet)}</span>` : ''}</div></span>` : '');
+  paintSeats(around);
+  const win = winCards();
+  draw($('#board'), V.board.map(c => cardHTML(c, V.shown ? win.has(c) ? 'glow' : 'dim' : '')).join('') + '<span class="gap"></span>'.repeat(5 - V.board.length));
+  draw($('#pot'), potHTML());
+  const end = list.find(e => e.k === 'end'); if (end) $('#table').classList.toggle('lit', end.big); else if (V.street !== 'show') $('#table').classList.remove('lit');
+  paintMe(me && !me.gone ? me : null);
   const turn = `${V.hand}-${V.street}-${V.turn}-${V.bet}`, clock = $('#clock');
-  if (clock.dataset.at !== turn) { clock.dataset.at = turn; clock.innerHTML = V.turn !== null && V.left && mode !== 'learn' ? `<i style="animation-duration:${CLOCK}ms;animation-delay:${Math.min(0, V.left - CLOCK)}ms"></i>` : ''; }
+  if (clock.dataset.at !== turn) { clock.dataset.at = turn; clock.innerHTML = V.turn !== null && V.left && mode !== 'learn' ? `<i style="animation-duration:${CLOCK}ms;animation-delay:${Math.min(0, V.left - CLOCK)}ms"></i>` : '';
+    clearTimeout(hurry); if (V.turn === V.you && mode !== 'learn' && V.left > 10_000) hurry = setTimeout(() => sound('hurry'), V.left - 10_000); }
   draw($('#say'), esc(sayText(me)));
-  const was = document.activeElement?.closest('#act');
-  if (draw($('#act'), actHTML(me)) && (was || document.activeElement === document.body) && options(V, V.you)) $('#act [data-do=call]')?.focus({ preventScroll: true });
+  const wasActing = document.activeElement?.closest('#act');
+  if (draw($('#act'), actHTML(me)) && (wasActing || document.activeElement === document.body) && options(V, V.you)) $('#act [data-do=call]')?.focus({ preventScroll: true });
   const link = mode === 'host' && `${location.origin}${location.pathname}?join=${room}`, others = V.players.some((p, i) => p && i), count = V.players.filter(p => p && !p.out).length;
-  draw($('#hostbar'), mode !== 'host' ? '' : V.closing ? '<b>Closing once this hand is over.</b>' : `${V.going ? '' : `<button class="btn main" id="begin" ${count < 2 ? 'disabled' : ''} style="color:#fff">Deal the first hand</button>`}<b>${{ connecting: 'Opening the table…', offline: 'Can’t reach the matchmaking service. Trying again…', failed: '' }[status] ?? (others ? 'Keep this page open: the table runs here.' : 'Send this link, and keep this page open.')}</b><div class="invite"><input readonly aria-label="Invite link" id="link" value="${esc(link)}"><button class="btn small" id="copy">Copy link</button></div><button class="btn small" data-people>Invite someone online</button>`);
+  draw($('#hostbar'), mode !== 'host' ? '' : V.closing ? '<b>Closing once this hand is over.</b>' : `${V.going ? '' : `<button class="btn main" id="begin" ${count < 2 ? 'disabled' : ''}>Deal the first hand</button>`}<b>${{ connecting: 'Opening the table…', offline: 'Can’t reach the matchmaking service. Trying again…', failed: '' }[status] ?? (others ? 'Keep this page open: the table runs here.' : 'Send this link, and keep this page open.')}</b><div class="invite"><input readonly aria-label="Invite link" id="link" value="${esc(link)}"><button class="btn small" id="copy">Copy link</button></div><button class="btn small" data-people>Invite someone online</button>`);
   const c = mode === 'learn' ? coach(V) : null; $('#coach').hidden = !c;
   if (c) draw($('#coach'), `<h3>${c.title}</h3><p>${c.text}</p>${c.last ? '<div><button class="btn small main" id="practised">Back to the lobby</button></div>' : ''}`);
-  seenHand = V.hand; seenBoard = V.board.length;
+  if (list.length) {
+    if (list.some(e => e.k !== 'join' && e.k !== 'turn')) { cut(); clear(); }
+    move(list, V, was); for (const s of heard(list)) sound(...s);
+  }
+  drawn = structuredClone(V); // the host's view shares its board and cards with the running table
 }
 
 /* ---------- input ---------- */
 function play(m) { if (mode === 'guest') guest.say({ t: 'play', ...m, hand: V.hand, street: V.street }); else T.play(V.you, m); }
+const showMuted = on => { mute(on); $('#mute').textContent = on ? 'Unmute' : 'Mute'; };
+for (const type of ['click', 'keydown']) document.addEventListener(type, unlock, true);
 document.addEventListener('input', e => {
   if (e.target.name === 'stake') { stake = Number(e.target.value); return; }
   const f = e.target.closest('#raise'); if (!f) return;
@@ -260,6 +297,7 @@ document.addEventListener('click', async e => {
   if (d.kick) { const i = Number(d.kick); net.vacate(i); T.leave(i); return; }
   if ('close' in d) return b.closest('dialog')?.close();
   switch (b.id) {
+    case 'mute': { const on = b.textContent === 'Mute'; muted.set(on); return showMuted(on); }
     case 'sit': return sit();
     case 'begin': return T.start();
     case 'leave': return askLeave();
@@ -300,5 +338,6 @@ watchWallet(() => paint());
 watch(me => { if (!me && mode && mode !== 'learn') { stack = null; home(); } start(); });
 initSite({ invited: () => !!askedRoom() });
 initPeople({ game: () => mode && mode !== 'learn' ? 'poker' : '', playing: () => !!mode, table: () => V && !lost && !V.closing && (mode === 'host' || mode === 'guest') ? { game: 'poker', room } : null, hint: 'Open a table first, then invite people from here.' });
+$('#felt').insertAdjacentHTML('afterbegin', ROOM); $('#table').insertAdjacentHTML('afterbegin', TABLE); showMuted(muted.get());
 paint(); start();
 addEventListener('beforeunload', e => { if (mode === 'host' && V?.players.some((p, i) => p && i) || mode && mode !== 'learn' && inPlay()) e.preventDefault(); });

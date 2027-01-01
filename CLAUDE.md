@@ -25,6 +25,8 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `js/site.js` | Start-up for a page (`initSite`), the balance, messages, `gamePlayed()` |
 | `js/wallet.js` | Quantabucks: bets, payouts, the daily bonus |
 | `js/cards.js` | The 52-card server rack deck, its art and shuffling |
+| `js/chips.js` | Bets as piles of chips, drawn as SVG in code |
+| `js/sound.js` | Sound effects made in code, playing them, and the ones both card games use |
 | `js/rooms.js` | WebRTC host and guest. Knows no game |
 | `js/people.js`, `js/people-ui.js` | Who's online, hiding, and invitations to a table |
 | `js/history.js` | Stores finished games on the device |
@@ -60,9 +62,11 @@ There is no build step and there are no npm dependencies. Browser play is not co
 | `engine.js` | Rules. No DOM and no wallet |
 | `ui.js` | Drawing, input, the wallet, the rules card. Poker's also has the lobby, hosting and joining |
 | `tutorial.js` | A practice hand with fixed cards and no Quantabucks |
-| `blackjack/sound.js` | Blackjack’s sound effects, made in code, and playing them. The Mute button is remembered on the device |
-| `blackjack/table.js` | The chips, chip tray and card shoe on the blackjack table, drawn as SVG in code |
-| `poker/racks.js` | The server room behind the lobby and the racks for choosing stakes, drawn as SVG in code |
+| `sound.js` | The game’s own sound effects, added to the shared ones. The Mute button is remembered on the device, for each game |
+| `blackjack/table.js` | The chip tray and card shoe on the blackjack table, drawn as SVG in code |
+| `poker/racks.js` | The server room, the racks for choosing stakes and the table top, drawn as SVG in code |
+| `poker/effects.js` | Works out what just happened from two views of the table, and when it is shown and heard. No DOM |
+| `poker/motion.js` | Moves the cards and chips for it |
 | `poker/host.js` | Runs a table: dealing, turn clocks, people coming and going. No DOM and no network |
 | `poker/online.js` | What each person may see, and checks on everything received |
 
@@ -74,6 +78,7 @@ There is no build step and there are no npm dependencies. Browser play is not co
 - **Blackjack saves the hand before it takes the bet**, so a reload resumes the same cards.
 - **Poker chips follow the seat.** Each person's browser keeps its held amount level with its stack, and settles it on leaving, going bust or the table closing. Closing waits for the hand to finish.
 - **`view()` is the only way state leaves the host.** A new secret must be hidden there, and a new field must be added to `checkView()`. Seats change hands mid-game, so `gone` players' cards belong to nobody.
+- **Poker’s animations and sounds come from comparing views**, in `changes()`, as a guest receives nothing else. The page is always drawn in its final state first, so skipping an animation loses nothing.
 - Card numbers are positions (`suit * 13 + rank`), and `RANKS` and `SUITS` must keep their order: saved hands and tables use them.
 
 ## Things to keep true: who's online

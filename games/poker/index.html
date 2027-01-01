@@ -13,16 +13,20 @@
 </head>
 <body>
 <header class="topbar"><a class="btn small back" href="../../" id="leave-site">All games</a><button class="btn small back" id="leave" hidden>Leave table</button><h1>Rack Poker</h1><span data-bucks hidden></span>
-  <nav><button class="btn small" id="learn">Practice hand</button><button class="btn small" id="rules-open">Rules card</button><button class="btn small" data-people>Who’s online</button><button class="btn small" id="account-open">Sign in</button></nav></header>
+  <nav><button class="btn small" id="learn">Practice hand</button><button class="btn small" id="rules-open">Rules card</button><button class="btn small" id="mute">Mute</button><button class="btn small" data-people>Who’s online</button><button class="btn small" id="account-open">Sign in</button></nav></header>
 <main>
   <div id="lobby"></div>
   <div id="felt" hidden>
-    <ul id="seats" aria-label="Other players"></ul>
-    <section id="middle" aria-label="Table"><div id="board"></div><div id="pot"></div></section>
+    <div id="table">
+      <ul id="seats" aria-label="Other players"></ul>
+      <section id="middle" aria-label="Table"><div id="board"></div><div id="pot"></div></section>
+      <section id="me" aria-label="You"></section>
+    </div>
     <div id="coach" role="region" aria-label="Tutorial" hidden></div>
-    <section id="mine" aria-label="You"><div id="me"></div><div id="clock"></div><p id="say" aria-live="polite"></p><div id="act"></div></section>
+    <section id="mine" aria-label="Your move"><div id="clock"></div><p id="say" aria-live="polite"></p><div id="act"></div></section>
     <div id="hostbar"></div>
   </div>
+  <div id="flights" aria-hidden="true"></div>
 </main>
 <dialog id="rules" aria-labelledby="rules-h"></dialog>
 <dialog id="modal"></dialog>

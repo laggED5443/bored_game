@@ -5,7 +5,8 @@ import { current, watch } from '../../js/account.js';
 import { wallet, watchWallet, walletProblem, money } from '../../js/wallet.js';
 import { cardHTML, shuffled, suitMark, SUITS } from '../../js/cards.js';
 import { MIN, DECKS, newHand, moves, cost, act, total, natural, result, payout, staked } from './engine.js';
-import { chips, lettering, BULBS, TRAY, SHOE } from './table.js';
+import { chips } from '../../js/chips.js';
+import { lettering, BULBS, TRAY, SHOE } from './table.js';
 import { practiceShoe, COACH } from './tutorial.js';
 import { unlock, mute, cut, play, playCards } from './sound.js';
 

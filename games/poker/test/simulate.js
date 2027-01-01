@@ -4,6 +4,8 @@ import { shuffled, RANKS } from '../../../js/cards.js';
 import { best, compare, handName, newTable, seat, deal, act, advance, options, legal, drop, clean, canDeal, playing, pot, STAKES } from '../engine.js';
 import { view, checkView, checkSay } from '../online.js';
 import { runTable } from '../host.js';
+import { changes, timed, heard } from '../effects.js';
+import { SOUNDS, samples } from '../sound.js';
 import { practiceTable, practiceDeck, practiceMove, coach } from '../tutorial.js';
 
 const rnd = n => Math.floor(Math.random() * n), C = s => s.split(' ').map(x => 'csnp'.indexOf(x.at(-1)) * 13 + RANKS.indexOf(x.slice(0, -1)));
@@ -67,6 +69,24 @@ for (let t = 0; t < 120; t++) {
 S = table([5000, 5000], ['Ac As', 'Kc Ks'], '3n 4p 9c Js Qn'); S.players[1].gone = true; assert.deepEqual(view(S, 1).players[1].cards, [-1, -1], 'a new person in a seat must not see the last one’s cards');
 for (const bad of [{}, { ...view(S, 0), turn: 5 }, { ...view(S, 0), board: [99] }, { ...view(S, 0), players: [] }, { ...view(S, 0), pot: '1' }]) assert.throws(() => checkView(bad));
 assert.equal(checkSay({ t: 'play', do: 'steal' }), null); assert.equal(checkSay(null), null);
+
+// What moved between two views, as the page sees them: every bet, card and pot is announced, and heard.
+{
+  const see = (S, you = 0) => checkView(JSON.parse(JSON.stringify(view(S, you)))), kinds = l => l.map(e => e.k);
+  const S = table([5000, 5000, 5000], ['As Ac', 'Ks Kc', '2c 7n'], 'Kn 4p 9c Js 2n'), names = new Set(); S.button = 0; S.turn = 0;
+  let a = see(S); const go = f => { f(); const b = see(S), l = changes(a, b); a = b; for (const [n] of heard(timed(l))) { assert(SOUNDS[n], n); names.add(n); } return l; };
+  assert.deepEqual(changes(null, a), [{ k: 'turn' }], 'a table opened in the middle of a hand doesn’t replay it'); assert.deepEqual(changes(a, a), []);
+  assert.deepEqual(go(() => act(S, 0, { do: 'raise', to: 400 })), [{ k: 'bet', i: 0, how: 'raise' }]);
+  assert.deepEqual(go(() => act(S, 1, { do: 'call' })), [{ k: 'bet', i: 1, how: 'call' }]); assert.deepEqual(go(() => act(S, 2, { do: 'fold' })), [{ k: 'fold', i: 2 }]);
+  assert.deepEqual(go(() => advance(S)), [{ k: 'collect', seats: a.players.flatMap((p, i) => p?.put ? [i] : []) }, { k: 'board', from: 0, n: 3 }]);
+  assert.deepEqual(go(() => act(S, 1, { do: 'call' })), [{ k: 'check', i: 1 }, { k: 'turn' }]);
+  assert.deepEqual(go(() => act(S, 0, { do: 'raise', to: S.players[0].stack })), [{ k: 'bet', i: 0, how: 'allin' }]); go(() => act(S, 1, { do: 'call' }));
+  assert.deepEqual(kinds(go(() => advance(S))), ['collect', 'board']); go(() => advance(S));
+  const end = go(() => advance(S)); assert.deepEqual(kinds(end), ['reveal', 'end']); assert.deepEqual(end[0].seats, [1]); assert.deepEqual(end[1], { k: 'end', winners: [1], gain: -5000, big: false });
+  go(() => { S.players[0].stack = 5000; clean(S); }); assert.deepEqual(kinds(go(() => deal(S, shuffled()))).filter(k => k !== 'turn'), ['bet', 'bet', 'deal']);
+  for (const n of ['raise', 'allin', 'bet', 'check', 'fold', 'collect', 'flip', 'lose', 'shuffle', 'deal', 'turn']) assert(names.has(n), n);
+}
+for (const [name, sound] of Object.entries(SOUNDS)) { const d = samples(sound); assert(d.every(Number.isFinite) && Math.abs(Math.max(...d.map(Math.abs)) - sound[0]) < .001, `${name} can be heard and is as loud as it should be`); }
 
 // A hosted table: waiting seats, a silent player, leaving, going bust and closing.
 const wait = ms => new Promise(r => setTimeout(r, ms)), until = async f => { for (let i = 0; i < 2000; i++) { if (f()) return; await wait(2); } assert.fail('took too long: ' + f); };
